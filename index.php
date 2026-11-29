@@ -45,7 +45,7 @@ header('Referrer-Policy: same-origin');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quizz</title>
-    <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png?v=2">
     <link rel="stylesheet" href="config/quiz.css?v=18">
     <?php if ($mode === 'users' && $canManageUsers && !$loginRequired): ?>
         <link rel="stylesheet" href="config/users.css?v=1">
@@ -53,7 +53,7 @@ header('Referrer-Policy: same-origin');
     <?php endif; ?>
     <?php if (($mode === 'screen' && !$loginRequired && !$denied) || ($mode === 'settings' && $canManageQr)): ?>
         <script src="script/vendor/qr-code-styling.js" defer></script>
-        <script src="script/qr.js?v=2" defer></script>
+        <script src="script/qr.js?v=3" defer></script>
     <?php endif; ?>
     <?php if (!$denied && !$loginRequired && !in_array($mode, ['home', 'users'], true)): ?>
         <script src="script/<?= $mode === 'settings' ? 'settings.js' : 'quiz.js' ?>?v=19" defer></script>

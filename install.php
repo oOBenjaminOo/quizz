@@ -148,7 +148,7 @@ function quiz_install(array $input): void
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Installation de Quizz</title>
-    <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png?v=2">
     <link rel="stylesheet" href="config/quiz.css">
 </head>
 <body>
