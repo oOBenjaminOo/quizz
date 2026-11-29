@@ -23,6 +23,15 @@ function quiz_can(string $permission): bool
     return quiz_host() !== null && portal_auth_has_permission($permission);
 }
 
+function quiz_lock_active_owner(PDO $db, string $owner): void
+{
+    // Account deletion takes the same lock before transferring questionnaires and sessions.
+    if (!quiz_query($db, 'SELECT id FROM users WHERE id=? AND active=1 FOR UPDATE', [$owner])->fetchColumn()) {
+        http_response_code(403);
+        throw new DomainException('Votre compte n’est plus actif.');
+    }
+}
+
 function quiz_public_url(): string
 {
     $configured = quiz_query(quiz_db(), "SELECT public_url FROM quiz_settings WHERE id=1")->fetchColumn();

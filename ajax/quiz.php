@@ -112,14 +112,18 @@ try {
                 [$title, $questions, $visibility, (int) $readOnly, $id]);
             $db->commit();
         } else {
+            $db->beginTransaction();
+            quiz_lock_active_owner($db, $owner);
             quiz_query($db, 'INSERT INTO questionnaires (owner_subject,title,questions,visibility,public_read_only) VALUES (?,?,?,?,?)',
                 [$owner, $title, $questions, $visibility, (int) $readOnly]);
+            $db->commit();
         }
         echo '{}';
         return;
     }
     if ($action === 'create') {
         $db->beginTransaction();
+        quiz_lock_active_owner($db, $owner);
         $questionnaire = quiz_query($db, "SELECT id,title,questions FROM questionnaires WHERE id=? AND $questionnaireAccess FOR UPDATE",
             [$input['id'] ?? 0, ...$accessParams])->fetch();
         $names = array_values(array_filter(array_map('trim', preg_split('/\R/u', $input['names'] ?? '')), 'strlen'));

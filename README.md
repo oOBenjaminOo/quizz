@@ -25,7 +25,9 @@ Prérequis : PHP 8.1 ou supérieur avec PDO MySQL et mbstring, GD pour l’impor
 | --- | --- |
 | `quizz.animate` | Créer des questionnaires, animer les séances et accéder à l’historique de ses séances |
 | `quizz.questionnaires.manage_all` | Avec la permission d’animation, voir, modifier et supprimer tous les questionnaires |
-| `quizz.users.manage` | Créer ou désactiver des comptes, gérer leurs permissions et leurs mots de passe |
+| `quizz.users.manage` | Créer, modifier, désactiver ou supprimer des comptes, gérer leurs permissions et leurs mots de passe |
+
+Un gestionnaire peut modifier son nom affiché et son mot de passe. Ses propres permissions et le statut de son compte sont protégés. La suppression d’un autre compte transfère ses questionnaires et ses séances au gestionnaire qui confirme l’action.
 | `quizz.config.update` | Modifier l’adresse HTTPS publique |
 | `quizz.config.qr` | Gérer les logos et la présentation du QR code |
 

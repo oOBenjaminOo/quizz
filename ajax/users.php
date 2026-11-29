@@ -49,36 +49,50 @@ try {
         }
         quiz_query($db, 'INSERT INTO users (username,first_name,password_hash) VALUES (?,?,?)', [$username, $name, $hash]);
         $target = (int) $db->lastInsertId();
-    } elseif ($action === 'update') {
+    } elseif ($action === 'update' || $action === 'delete') {
         $target = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if (!$target || !quiz_query($db, 'SELECT id FROM users WHERE id=? FOR UPDATE', [$target])->fetchColumn()) {
             throw new DomainException('Compte introuvable.');
         }
-        $name = quiz_text($_POST['name'] ?? null, 100);
-        if ($target === $actor) {
-            quiz_query($db, 'UPDATE users SET first_name=? WHERE id=?', [$name, $target]);
+        if ($action === 'delete') {
+            if ($target === $actor) {
+                throw new DomainException('Vous ne pouvez pas supprimer votre propre compte.');
+            }
+            quiz_query($db, 'UPDATE questionnaires SET owner_subject=? WHERE owner_subject=?', [(string) $actor, (string) $target]);
+            quiz_query($db, 'UPDATE sessions SET owner_subject=? WHERE owner_subject=?', [(string) $actor, (string) $target]);
+            quiz_query($db, 'DELETE FROM user_permissions WHERE user_id=?', [$target]);
+            quiz_query($db, 'DELETE FROM users WHERE id=?', [$target]);
         } else {
-            quiz_query($db, 'UPDATE users SET first_name=?,active=? WHERE id=?', [$name, isset($_POST['active']) ? 1 : 0, $target]);
-        }
-        $password = (string) ($_POST['password'] ?? '');
-        if ($password !== '') {
-            quiz_query($db, 'UPDATE users SET password_hash=? WHERE id=?', [quiz_password_hash($password), $target]);
+            $name = quiz_text($_POST['name'] ?? null, 100);
+            if ($target === $actor) {
+                quiz_query($db, 'UPDATE users SET first_name=? WHERE id=?', [$name, $target]);
+            } else {
+                quiz_query($db, 'UPDATE users SET first_name=?,active=? WHERE id=?', [$name, isset($_POST['active']) ? 1 : 0, $target]);
+            }
+            $password = (string) ($_POST['password'] ?? '');
+            if ($password !== '') {
+                quiz_query($db, 'UPDATE users SET password_hash=? WHERE id=?', [quiz_password_hash($password), $target]);
+            }
         }
     } else {
         throw new DomainException('Action inconnue.');
     }
 
-    if ($target !== $actor) {
+    if ($action !== 'delete' && $target !== $actor) {
         quiz_query($db, 'DELETE FROM user_permissions WHERE user_id=?', [$target]);
         foreach ($grants as $permission) {
             quiz_query($db, 'INSERT INTO user_permissions (user_id,permission_id) VALUES (?,?)', [$target, $permission]);
         }
     }
     $db->commit();
-    $_SESSION['quizz_users_notice'] = [true, 'Compte enregistré.'];
+    $_SESSION['quizz_users_notice'] = [true, match ($action) {
+        'create' => 'Compte créé.',
+        'delete' => 'Compte supprimé.',
+        default => 'Compte enregistré.',
+    }];
 } catch (Throwable $problem) {
     if ($db->inTransaction()) $db->rollBack();
     if (!$problem instanceof DomainException) error_log('Gestion des comptes Quizz : ' . get_class($problem));
-    $_SESSION['quizz_users_notice'] = [false, $problem instanceof DomainException ? $problem->getMessage() : 'Impossible d’enregistrer ce compte.'];
+    $_SESSION['quizz_users_notice'] = [false, $problem instanceof DomainException ? $problem->getMessage() : 'L’opération sur ce compte a échoué.'];
 }
 header('Location: ../?mode=users', true, 303);
