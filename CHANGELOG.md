@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 - 2026-11-29
+
+- Page Utilisateurs repensée avec des cartes qui affichent le statut et les accès de chaque compte.
+- Création et modification des comptes dans une fenêtre modale.
+- Suppression avec confirmation et transfert des questionnaires et des séances au gestionnaire. Le compte connecté est protégé contre sa propre suppression.
+
 ## 1.0.2 - 2026-11-29
 
 - Boutons compacts + et - pour gérer les propositions de chaque question.
