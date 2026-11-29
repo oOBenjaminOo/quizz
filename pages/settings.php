@@ -19,7 +19,8 @@
                 <input type="hidden" name="action" value="configure">
                 <label for="qr-logo">Logo central</label>
                 <select id="qr-logo" name="logo_id">
-                    <option value="">Sans logo</option>
+                    <option value="default" <?= $qrConfig['logo_id'] === 'default' ? 'selected' : '' ?>>Icône Quizz (par défaut)</option>
+                    <option value="" <?= $qrConfig['logo_id'] === null ? 'selected' : '' ?>>Sans logo</option>
                     <?php foreach ($logos as $logo): ?>
                         <option value="<?= (int) $logo['id'] ?>" <?= (int) $logo['id'] === (int) $qrConfig['logo_id'] ? 'selected' : '' ?>><?= htmlspecialchars($logo['name'], ENT_QUOTES) ?></option>
                     <?php endforeach; ?>

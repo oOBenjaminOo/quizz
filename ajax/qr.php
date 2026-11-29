@@ -65,10 +65,15 @@ try {
             throw new DomainException('Cette image est trop volumineuse après conversion.');
         }
         quiz_query($db, 'INSERT INTO quiz_qr_logos (name,mime,image) VALUES (?, ?, ?)', [$name, 'image/png', $image]);
+    } elseif ($action === 'configure' && ($_POST['logo_id'] ?? '') === 'default') {
+        // The absence of a saved choice enables the built-in icon.
+        quiz_query($db, 'DELETE FROM quiz_qr_config WHERE id=1');
     } elseif ($action === 'configure') {
-        $size = filter_var($_POST['logo_size'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 10, 'max_range' => 30]]);
-        if ($size === false || (($_POST['logo_id'] ?? '') !== '' && !$logoId)) {
-            throw new DomainException('Choisissez un logo et une taille de 10 à 30 %.'); 
+        $selection = $_POST['logo_id'] ?? '';
+        $size = $selection === '' ? 22 : filter_var($_POST['logo_size'] ?? null, FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 10, 'max_range' => 30]]);
+        if ($size === false || ($selection !== '' && !$logoId)) {
+            throw new DomainException('Choisissez un logo et une taille de 10 à 30 %.');
         }
         if ($logoId && !quiz_query($db, 'SELECT 1 FROM quiz_qr_logos WHERE id=?', [$logoId])->fetchColumn()) {
             throw new DomainException('Ce logo est introuvable.');

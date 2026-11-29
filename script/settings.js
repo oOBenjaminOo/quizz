@@ -51,8 +51,12 @@ async function saveQrSettings(data, reload) {
 }
 
 if (qrConfig) {
-    const preview = () => renderQuizQr(qrPreview, document.body.dataset.publicUrl || location.href,
-        qrConfig.elements.logo_id.value, qrConfig.elements.logo_size.value);
+    const preview = () => {
+        const logo = qrConfig.elements.logo_id.value;
+        const size = qrConfig.elements.logo_size;
+        size.disabled = !(Number(logo) > 0);
+        renderQuizQr(qrPreview, document.body.dataset.publicUrl || location.href, logo, size.disabled ? undefined : size.value);
+    };
     qrConfig.addEventListener('input', preview);
     preview();
     for (const form of [qrConfig, qrUpload]) {

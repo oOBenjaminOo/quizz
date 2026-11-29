@@ -45,6 +45,7 @@ header('Referrer-Policy: same-origin');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quizz</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png">
     <link rel="stylesheet" href="config/quiz.css?v=18">
     <?php if ($mode === 'users' && $canManageUsers && !$loginRequired): ?>
         <link rel="stylesheet" href="config/users.css?v=1">
@@ -52,13 +53,13 @@ header('Referrer-Policy: same-origin');
     <?php endif; ?>
     <?php if (($mode === 'screen' && !$loginRequired && !$denied) || ($mode === 'settings' && $canManageQr)): ?>
         <script src="script/vendor/qr-code-styling.js" defer></script>
-        <script src="script/qr.js" defer></script>
+        <script src="script/qr.js?v=2" defer></script>
     <?php endif; ?>
     <?php if (!$denied && !$loginRequired && !in_array($mode, ['home', 'users'], true)): ?>
-        <script src="script/<?= $mode === 'settings' ? 'settings.js' : 'quiz.js' ?>?v=18" defer></script>
+        <script src="script/<?= $mode === 'settings' ? 'settings.js' : 'quiz.js' ?>?v=19" defer></script>
     <?php endif; ?>
 </head>
-<body data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= (int) $qrConfig['logo_id'] ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>">
+<body data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= htmlspecialchars((string) $qrConfig['logo_id'], ENT_QUOTES) ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>">
 <header>
     <a href="<?= $mode === 'play' ? '?mode=play' : './' ?>">Quizz</a>
     <?php if ($mode !== 'play'): ?>

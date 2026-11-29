@@ -10,7 +10,9 @@ function renderQuizQr(container, link, logoId, logoSize, width = 256) {
         backgroundOptions: { color: '#ffffff' },
         imageOptions: { hideBackgroundDots: true, imageSize: size / 100, margin: 4 },
     };
-    if (Number(logoId) > 0) {
+    if (logoId === 'default') {
+        options.image = 'images/quizz-icon.png';
+    } else if (Number(logoId) > 0) {
         options.image = 'ajax/qr.php?id=' + encodeURIComponent(logoId);
     }
     container.replaceChildren();

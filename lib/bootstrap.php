@@ -132,7 +132,7 @@ function quiz_advance(PDO $db, array $session, array $questions, ?float $overdue
 function quiz_qr_config(PDO $db): array
 {
     return quiz_query($db, 'SELECT logo_id,logo_size FROM quiz_qr_config WHERE id=1')->fetch()
-        ?: ['logo_id' => null, 'logo_size' => 22];
+        ?: ['logo_id' => 'default', 'logo_size' => 22];
 }
 
 function quiz_assign_display_codes(PDO $db, int $sessionId): void
