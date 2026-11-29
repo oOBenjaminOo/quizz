@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 - 2026-11-29
+
+- Nouvelle icône Quizz avec un point d’interrogation rouge et une bordure transparente, utilisée comme favicon et comme logo par défaut des QR codes.
+- Les logos personnalisés et le choix « Sans logo » restent disponibles dans les paramètres du QR code.
+
 ## 1.0.3 - 2026-11-29
 
 - Page Utilisateurs repensée avec des cartes qui affichent le statut et les accès de chaque compte.
