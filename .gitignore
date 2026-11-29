@@ -1,0 +1,5 @@
+/config/local.php
+/config.json
+/setup.token
+/install.lock
+/.quizz-*

@@ -1,2 +1,40 @@
-# quizz
-Application web autonome pour animer des quiz en direct avec les téléphones des participants.
+# Quizz
+
+Quizz est une application web autonome pour animer des questionnaires en direct. L’animateur projette les questions et les participants répondent depuis leur téléphone, en rejoignant la séance avec un QR code ou avec les codes affichés.
+
+## Fonctionnalités
+
+- Questions à choix unique ou multiple et chronomètre configurable.
+- Salle d’attente, codes individuels à six chiffres, boîtier virtuel et correction question par question.
+- Historique des séances et résultats de chaque participant.
+- Questionnaires publics ou privés, comptes et permissions propres à l’instance.
+- Personnalisation du QR code et de son logo.
+
+## Installation
+
+Prérequis : PHP 8.1 ou supérieur avec PDO MySQL et mbstring, GD pour l’import des logos, MariaDB et un site servi en HTTPS. Le moteur de QR code est inclus.
+
+1. Téléchargez ou clonez ce dépôt et placez son contenu dans le dossier servi par votre serveur web.
+2. Préparez le dossier de configuration hors racine web et le code d’installation en suivant [INSTALLATION.md](INSTALLATION.md).
+3. Ouvrez l’application. L’assistant installe les tables dans une base MariaDB vide ou crée la base si le compte SQL en a les droits. Il crée aussi le premier administrateur de Quizz.
+4. Connectez-vous et ouvrez **Utilisateurs** pour créer les autres comptes. Dans **Paramètres**, configurez l’URL publique si les téléphones rejoignent la séance depuis un autre nom DNS.
+
+## Comptes et partage
+
+| Permission | Accès |
+| --- | --- |
+| `quizz.animate` | Créer des questionnaires, animer les séances et accéder à l’historique de ses séances |
+| `quizz.questionnaires.manage_all` | Avec la permission d’animation, voir, modifier et supprimer tous les questionnaires |
+| `quizz.users.manage` | Créer ou désactiver des comptes, gérer leurs permissions et leurs mots de passe |
+| `quizz.config.update` | Modifier l’adresse HTTPS publique |
+| `quizz.config.qr` | Gérer les logos et la présentation du QR code |
+
+Lors de la création, la visibilité par défaut est **Privé**. Un questionnaire **Public** peut être utilisé par tout animateur. Si l’auteur active la protection, seuls l’auteur et les gestionnaires peuvent le modifier ou le supprimer. Sans protection, tous les animateurs peuvent le modifier ou le supprimer. Un questionnaire **Privé** est réservé à son auteur et aux animateurs habilités à gérer tous les questionnaires. L’auteur et ces gestionnaires peuvent en modifier la visibilité. La bibliothèque affiche le statut près du titre.
+
+Les séances gardent leur propre copie des questions et leur historique après la modification ou la suppression d’un questionnaire. Les participants rejoignent les séances sans compte Quizz.
+
+Pour une instance existante, importez [la migration 006](ops/006-public-protege.sql) dans la base Quizz avant de mettre à jour les fichiers.
+
+## Versions et licence
+
+Les changements de l’édition autonome sont décrits dans [CHANGELOG.md](CHANGELOG.md). Quizz est distribué sous [licence MIT](LICENSE). La licence du moteur de QR code figure dans [script/vendor](script/vendor/qr-code-styling.LICENSE.txt).

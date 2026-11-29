@@ -1,0 +1,22 @@
+# Changelog
+
+## 1.0.2 - 2026-11-29
+
+- Boutons compacts + et - pour gérer les propositions de chaque question.
+
+## 1.0.1 - 2026-11-29
+
+- Boutons radio pour choisir la visibilité d’un questionnaire.
+- Protection facultative des questionnaires publics contre la modification et la suppression par les autres animateurs.
+- Questions repliables dans le formulaire de création et d’édition.
+
+## 1.0.0 - 2026-11-29
+
+Première version de Quizz autonome.
+
+- Assistant de première installation pour MariaDB et création du premier compte administrateur.
+- Gestion des utilisateurs, de leur état et de leurs permissions.
+- Création, édition et suppression des questionnaires avec visibilité publique ou privée et permission de gestion globale.
+- Animation en direct avec salle d’attente, codes de participation, chronomètre, projection et boîtier virtuel.
+- Correction question par question et historique indépendant de la suppression d’un questionnaire.
+- Personnalisation du QR code et import de logos.

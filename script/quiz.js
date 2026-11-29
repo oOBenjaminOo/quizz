@@ -1,0 +1,697 @@
+'use strict';
+
+const body = document.body;
+const mode = body.dataset.mode;
+const content = document.querySelector('#content');
+const notice = document.querySelector('#notice');
+const query = new URLSearchParams(location.search);
+let code = (query.get('code') || '').toUpperCase();
+let audio;
+let active = false;
+let timer;
+let view = '';
+let questionNumber = 0;
+let clockEnds = 0;
+let busy = false;
+
+function element(tag, text = '', attributes = {}) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    Object.assign(node, attributes);
+    return node;
+}
+
+function button(text, action) {
+    return element('button', text, { type: 'button', onclick: action });
+}
+
+function announce(text = '') {
+    notice.hidden = !text;
+    notice.textContent = text;
+}
+
+async function api(action, values = {}) {
+    const response = await fetch('ajax/quiz.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Quiz-Request': '1' },
+        body: JSON.stringify({ action, code, ...values }),
+        cache: 'no-store',
+    });
+    const data = await response.json();
+    if (!response.ok) {
+        const error = new Error(data.error || 'Erreur de connexion.');
+        error.status = response.status;
+        throw error;
+    }
+    return data;
+}
+
+function formSubmit(form, handler, reportError = announce) {
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+            await handler();
+            announce();
+        } catch (error) {
+            reportError(error.message);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+}
+
+function field(label, node) {
+    const wrapper = element('label', label);
+    wrapper.append(node);
+    return wrapper;
+}
+
+const sessionLabels = { waiting: 'En attente', running: 'En cours', finished: 'Terminée' };
+
+function sessionLink(session) {
+    return element('a', session.title, { href: '?mode=host&code=' + session.public_code });
+}
+
+async function showHistory() {
+    try {
+        const data = await api('library');
+        content.replaceChildren(element('h1', 'Historique des séances'));
+        if (!data.sessions.length) {
+            content.append(element('p', 'Aucune séance enregistrée.'));
+            return;
+        }
+        const list = element('ul', '', { className: 'history-list' });
+        for (const session of data.sessions) {
+            const row = element('li');
+            const remove = button('Supprimer', async () => {
+                if (!confirm('Supprimer définitivement cette séance et ses réponses ? Le questionnaire restera disponible.')) return;
+                remove.disabled = true;
+                try {
+                    await api('delete-session', { code: session.public_code });
+                    await showHistory();
+                } catch (error) {
+                    announce(error.message);
+                    remove.disabled = false;
+                }
+            });
+            remove.className = 'danger';
+            const date = new Date(session.created_at.replace(' ', 'T') + 'Z');
+            row.append(sessionLink(session),
+                element('time', date.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }), { dateTime: date.toISOString() }),
+                element('span', sessionLabels[session.status], { className: 'status' }), remove);
+            list.append(row);
+        }
+        content.append(list);
+    } catch (error) {
+        announce(error.message);
+    }
+}
+
+function editor(questionnaire = null) {
+    content.replaceChildren(element('h1', questionnaire ? 'Modifier le questionnaire' : 'Nouveau questionnaire'));
+    const form = element('form');
+    const title = element('input', '', { required: true, maxLength: 200, value: questionnaire?.title || '' });
+    const sharing = element('fieldset', '', { className: 'question-sharing', disabled: questionnaire?.can_share === false });
+    const isPublic = questionnaire?.visibility === 'public';
+    const privateChoice = element('input', '', { type: 'radio', name: 'visibility', value: 'private', checked: !isPublic });
+    const publicChoice = element('input', '', { type: 'radio', name: 'visibility', value: 'public', checked: isPublic });
+    const readOnly = element('input', '', { type: 'checkbox', checked: questionnaire?.public_read_only === true });
+    const choicesRow = element('div', '', { className: 'visibility-choices' });
+    choicesRow.append(field('Privé', privateChoice), field('Public', publicChoice));
+    const protection = field('Protéger contre la modification et la suppression', readOnly);
+    protection.hidden = !isPublic;
+    sharing.append(element('legend', 'Visibilité'), choicesRow, protection);
+    sharing.addEventListener('change', () => { protection.hidden = !publicChoice.checked; });
+    const list = element('div');
+    const questions = new Map();
+
+    function renumberQuestions() {
+        [...questions.keys()].forEach((card, index) => {
+            card.querySelector('summary').textContent = 'Question ' + (index + 1);
+        });
+    }
+
+    function addQuestion(question = null) {
+        const card = element('details', '', { className: 'question-editor-card', open: !question || questions.size === 0 });
+        const text = element('textarea', '', { required: true, maxLength: 1000, rows: 2, value: question?.text || '' });
+        const multiple = element('input', '', { type: 'checkbox', checked: question?.multiple === true });
+        const options = element('div', '', { className: 'choice-rows' });
+        const choices = new Map();
+        const add = button('+', () => addChoice().focus());
+        add.className = 'choice-add';
+        add.setAttribute('aria-label', 'Ajouter une proposition');
+        add.title = 'Ajouter une proposition';
+        const choiceControls = element('div', '', { className: 'choice-controls' });
+        choiceControls.append(options, add);
+
+        function refreshRemoveButtons() {
+            for (const { remove } of choices.values()) remove.disabled = choices.size <= 2;
+        }
+
+        function addChoice(label = '', checked = false) {
+            const row = element('div', '', { className: 'choice' });
+            const correct = element('input', '', { type: 'checkbox', checked });
+            correct.setAttribute('aria-label', 'Bonne réponse');
+            const value = element('input', '', { required: true, maxLength: 300, placeholder: 'Proposition', value: label });
+            const remove = button('-', () => {
+                if (choices.size <= 2) return;
+                choices.delete(row);
+                row.remove();
+                refreshRemoveButtons();
+                add.focus();
+            });
+            remove.className = 'danger';
+            remove.setAttribute('aria-label', 'Retirer cette proposition');
+            remove.title = 'Retirer cette proposition';
+            row.append(correct, value, remove);
+            choices.set(row, { value, correct, remove });
+            options.append(row);
+            refreshRemoveButtons();
+            return value;
+        }
+        const initialOptions = question?.options || ['', ''];
+        initialOptions.forEach((label, index) => addChoice(label, question?.correct.includes(index) === true));
+        const fields = element('div', '', { className: 'question-editor-fields' });
+        fields.append(field('Intitulé', text), field('Réponses multiples ', multiple),
+            element('p', 'Cochez les bonnes propositions.'), choiceControls,
+            button('Retirer la question', () => {
+                if (questions.size > 1) {
+                    questions.delete(card);
+                    card.remove();
+                    renumberQuestions();
+                }
+            }));
+        card.append(element('summary'), fields);
+        list.append(card);
+        questions.set(card, { text, multiple, choices });
+        renumberQuestions();
+    }
+
+    if (questionnaire) questionnaire.questions.forEach(addQuestion);
+    else addQuestion();
+    form.addEventListener('invalid', event => {
+        const card = event.target.closest('.question-editor-card');
+        if (card) card.open = true;
+    }, true);
+    form.append(field('Titre', title), sharing, list, button('Ajouter une question', () => addQuestion()),
+        element('button', 'Enregistrer', { type: 'submit' }), button('Retour', () => showLibrary()));
+    content.append(form);
+    formSubmit(form, async () => {
+        await api('save', { id: questionnaire?.id, title: title.value, visibility: publicChoice.checked ? 'public' : 'private', public_read_only: publicChoice.checked && readOnly.checked, questions: Array.from(questions.values(), (question) => {
+            const options = Array.from(question.choices.values());
+            return { text: question.text.value, multiple: question.multiple.checked,
+                options: options.map(choice => choice.value.value),
+                correct: options.flatMap((choice, index) => choice.correct.checked ? [index] : []) };
+        }) });
+        await showLibrary();
+    });
+}
+
+async function showLibrary(newSession = false) {
+    try {
+        const questionnaires = await api('questionnaires');
+        const actions = element('div', '', { className: 'quiz-actions' });
+        actions.append(button('Nouvelle séance', () => openSessionDialog(questionnaires)),
+            button('Créer un questionnaire', () => editor()));
+        content.replaceChildren(element('h1', 'Questionnaires'), actions);
+        if (newSession === true) openSessionDialog(questionnaires);
+        if (!questionnaires.length) {
+            content.append(element('p', 'Aucun questionnaire enregistré.'));
+            return;
+        }
+        const list = element('ul', '', { className: 'questionnaire-list' });
+        for (const questionnaire of questionnaires) {
+            const row = element('li');
+            const edit = button('Modifier', async () => {
+                edit.disabled = true;
+                try {
+                    editor(await api('questionnaire', { id: questionnaire.id }));
+                } catch (error) {
+                    announce(error.message);
+                    edit.disabled = false;
+                }
+            });
+            edit.setAttribute('aria-label', 'Modifier ' + questionnaire.title);
+            const remove = button('Supprimer', async () => {
+                if (!confirm('Supprimer le questionnaire « ' + questionnaire.title + ' » ? Les séances existantes sont conservées.')) return;
+                remove.disabled = true;
+                try {
+                    await api('delete-questionnaire', { id: questionnaire.id });
+                    await showLibrary();
+                } catch (error) {
+                    announce(error.message);
+                    remove.disabled = false;
+                }
+            });
+            remove.className = 'danger';
+            remove.setAttribute('aria-label', 'Supprimer ' + questionnaire.title);
+            const details = element('div');
+            const status = questionnaire.visibility === 'public'
+                ? (Number(questionnaire.public_read_only) === 1 ? 'Public protégé' : 'Public')
+                : 'Privé';
+            details.append(element('strong', questionnaire.title),
+                element('small', status, { className: 'questionnaire-visibility' }));
+            row.append(details);
+            if (Number(questionnaire.can_edit) === 1) {
+                const controls = element('div');
+                controls.append(edit, remove);
+                row.append(controls);
+            }
+            list.append(row);
+        }
+        content.append(list);
+    } catch (error) {
+        announce(error.message);
+    }
+}
+
+function openSessionDialog(questionnaires) {
+    const dialog = element('dialog', '', { className: 'session-dialog' });
+    const title = element('h2', 'Nouvelle séance', { id: 'session-dialog-title' });
+    dialog.setAttribute('aria-labelledby', title.id);
+    const submitting = () => dialog.querySelector('button[type=submit]:disabled') !== null;
+    const close = button('Fermer', () => {
+        if (!submitting()) dialog.close();
+    });
+    dialog.addEventListener('cancel', event => {
+        if (submitting()) event.preventDefault();
+    });
+    const error = element('p', '', { className: 'login-error', hidden: true });
+    error.setAttribute('role', 'alert');
+    const heading = element('div', '', { className: 'dialog-heading' });
+    heading.append(title, close);
+    dialog.append(heading, error);
+
+    if (!questionnaires.length) {
+        dialog.append(element('p', 'Créez un questionnaire pour lancer une séance.'));
+    } else {
+        const form = element('form');
+        const selection = element('select', '', { required: true });
+        selection.append(element('option', 'Choisir un questionnaire', { value: '' }));
+        questionnaires.forEach(quiz => selection.append(element('option', quiz.title, { value: quiz.id })));
+        const participants = element('fieldset', '', { className: 'participant-fields' });
+        const rows = element('div', '', { className: 'participant-rows' });
+        const add = button('+', () => addParticipant().focus());
+        add.setAttribute('aria-label', 'Ajouter un participant');
+        add.className = 'participant-add';
+        const participantControls = element('div', '', { className: 'participant-controls' });
+        participantControls.append(rows, add);
+        participants.append(element('legend', 'Participants'), participantControls);
+
+        function addParticipant() {
+            const row = element('div', '', { className: 'participant-row' });
+            const name = element('input', '', { required: true, maxLength: 200, placeholder: 'Prénom' });
+            name.setAttribute('aria-label', 'Prénom du participant');
+            const remove = button('-', () => {
+                const participant = name.value.trim();
+                if (participant && !confirm('Êtes-vous sûr de vouloir supprimer le participant « ' + participant + ' » ?')) return;
+                if (rows.children.length === 1) {
+                    name.value = '';
+                    name.focus();
+                    return;
+                }
+                row.remove();
+                add.focus();
+            });
+            remove.className = 'danger';
+            remove.setAttribute('aria-label', 'Retirer ce participant');
+            row.append(name, remove);
+            rows.append(row);
+            return name;
+        }
+
+        addParticipant();
+        const seconds = element('input', '', { type: 'number', value: '60', min: 1, max: 3600, required: true });
+        form.append(field('Questionnaire', selection), field('Temps par question (secondes)', seconds),
+            participants, element('button', 'Créer la séance', { type: 'submit' }));
+        dialog.append(form);
+        formSubmit(form, async () => {
+            error.hidden = true;
+            const names = [...rows.querySelectorAll('input')].map(input => input.value.trim());
+            if (names.some(name => !name)) throw new Error('Renseignez le prénom de chaque participant.');
+            const session = await api('create', { id: selection.value, names: names.join('\n'), question_seconds: Number(seconds.value) });
+            title.textContent = 'Codes participants';
+            const list = element('ul');
+            session.participants.forEach(p => list.append(element('li', p.name + ' · ' + p.code)));
+            const room = element('a', 'Ouvrir la salle d’attente', { href: '?mode=host&code=' + session.code, className: 'primary' });
+            form.replaceWith(element('p', 'Les codes sont aussi affichés dans la salle d’attente.'), list, room);
+            room.focus();
+        }, message => {
+            error.textContent = message;
+            error.hidden = false;
+        });
+    }
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    content.append(dialog);
+    dialog.showModal();
+}
+
+function unlockSound() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (Audio) {
+        audio ||= new Audio();
+        audio.resume().catch(() => {});
+    }
+}
+
+function beep() {
+    if (!audio || audio.state !== 'running') return;
+    for (const [offset, frequency] of [[0, 820], [0.17, 1040]]) {
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        const start = audio.currentTime + offset;
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.65, start + 0.015);
+        gain.gain.setValueAtTime(0.65, start + 0.10);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.16);
+    }
+}
+
+function showJoin() {
+    active = false;
+    const form = element('form');
+    const session = element('input', '', { value: code, required: true, maxLength: 12, autocomplete: 'off' });
+    const invite = element('input', '', {
+        required: true, maxLength: 6, autocomplete: 'off', inputMode: 'numeric', pattern: '[0-9]{6}',
+        title: 'Saisissez les six chiffres du code participant.',
+    });
+    invite.addEventListener('input', () => {
+        invite.value = invite.value.replace(/[^0-9]/g, '');
+    });
+    form.append(field('Code de séance', session), field('Code participant', invite),
+        element('button', 'Rejoindre la séance', { type: 'submit' }));
+    content.replaceChildren(element('h1', 'Rejoindre un quiz'), form);
+    formSubmit(form, async () => {
+        unlockSound();
+        code = session.value.trim().toUpperCase();
+        await api('join', { invite: invite.value });
+        history.replaceState(null, '', '?mode=play&code=' + encodeURIComponent(code));
+        active = true;
+        poll();
+    });
+}
+
+function publicLink() {
+    const url = new URL(body.dataset.publicUrl || location.pathname, location.origin);
+    url.searchParams.set('mode', 'play');
+    url.searchParams.set('code', code);
+    return url.href;
+}
+
+function projectionQr() {
+    const link = publicLink();
+    const qr = element('div', '', { className: 'qr' });
+    if (typeof renderQuizQr === 'function') {
+        renderQuizQr(qr, link, body.dataset.logoId, body.dataset.logoSize, 280);
+    }
+    return qr;
+}
+
+function answerLetter(index) {
+    let label = '';
+    for (let number = index + 1; number > 0; number = Math.floor((number - 1) / 26)) {
+        label = String.fromCharCode(65 + ((number - 1) % 26)) + label;
+    }
+    return label;
+}
+
+function projectedQuestion(question, correct = []) {
+    const options = element('ol', '', { className: 'projected-options' });
+    question.options.forEach((option, index) => {
+        options.append(element('li', answerLetter(index) + '. ' + option + (correct.includes(index) ? ' (bonne réponse)' : ''),
+            { className: correct.includes(index) ? 'correct' : '' }));
+    });
+    content.append(element('h2', question.text), options);
+}
+
+function drawHandset(data) {
+    const handset = element('div', '', { className: 'handset' });
+    const display = element('div', '', { className: 'handset-screen' });
+    display.setAttribute('aria-live', 'polite');
+    const readout = element('strong', '', { className: 'handset-readout' });
+    const state = element('span', '', { className: 'handset-status' });
+    const selected = new Set(data.selected || []);
+    display.append(state, readout);
+    const heading = element('div', '', { className: 'handset-heading' });
+    heading.append(element('h1', 'Quizz'));
+    if (data.status === 'running') heading.append(createClock());
+    handset.append(heading, display);
+    if (data.status === 'waiting') {
+        state.textContent = 'Salle d’attente';
+        readout.textContent = data.name;
+    } else if (data.status === 'finished') {
+        state.textContent = 'Note finale';
+        readout.textContent = data.score.toLocaleString('fr-FR') + ' / 20';
+    } else {
+        const pad = element('div', '', { className: 'handset-keys' });
+        const controls = element('div', '', { className: 'handset-controls' });
+        handset.append(pad, controls);
+        let saving = false;
+        const keys = [];
+        const erase = button('Effacer', () => {
+            selected.clear();
+            refresh();
+        });
+        erase.className = 'danger';
+        const validate = button('Valider', async () => {
+            if (saving || !selected.size || performance.now() >= clockEnds) return;
+            saving = true;
+            refresh();
+            try {
+                draw(await api('answer', { number: data.number, selected: [...selected] }));
+                announce();
+            } catch (error) {
+                announce(error.message);
+            } finally {
+                saving = false;
+                refresh();
+            }
+        });
+        validate.className = 'validate';
+        controls.append(erase, validate);
+        for (let index = 0; index < data.option_count; index++) {
+            const key = button(answerLetter(index), () => {
+                if (selected.has(index)) selected.delete(index);
+                else selected.add(index);
+                refresh();
+            });
+            keys.push(key);
+            pad.append(key);
+        }
+        function refresh() {
+            const closed = performance.now() >= clockEnds;
+            const locked = data.answered || saving || closed;
+            state.textContent = 'Question ' + data.number + ' / ' + data.total
+                + (data.answered ? ' · Réponse enregistrée' : closed ? ' · Temps écoulé' : '');
+            readout.textContent = [...selected].sort((x, y) => x - y).map(answerLetter).join(' ') || '…';
+            keys.forEach((key, index) => {
+                key.disabled = locked;
+                key.setAttribute('aria-pressed', String(selected.has(index)));
+            });
+            erase.disabled = locked || !selected.size;
+            validate.disabled = locked || !selected.size;
+        }
+        refreshHandset = refresh;
+        refresh();
+    }
+    if (data.status !== 'finished' && (!audio || audio.state !== 'running')) {
+        const sound = button('Activer le son', () => {
+            unlockSound();
+            sound.hidden = true;
+        });
+        handset.append(sound);
+    }
+    content.append(handset);
+}
+
+let refreshHandset = null;
+
+function commandButton(label, action, values = {}) {
+    return button(label, async event => {
+        const control = event.currentTarget;
+        if (control.disabled) return;
+        control.disabled = true;
+        try {
+            draw(await api(action, values));
+            announce();
+        } catch (error) {
+            announce(error.message);
+            control.disabled = false;
+        }
+    });
+}
+
+function drawCorrection(data) {
+    if (mode === 'host') {
+        const current = data.correction_number;
+        if (current > 1) content.append(commandButton('Correction précédente', 'correction', { target: current - 1 }));
+        if (current < data.total) content.append(commandButton(current ? 'Correction suivante' : 'Démarrer la correction',
+            'correction', { target: current + 1 }));
+    }
+    if (!data.correction) {
+        content.append(element('p', 'La correction est par question.'));
+        return;
+    }
+    content.append(element('h2', 'Correction ' + data.correction_number + ' / ' + data.total));
+    if (mode === 'screen') projectedQuestion(data.correction, data.correction.correct);
+    else content.append(element('p', 'Bonne réponse : ' + data.correction.correct.map(answerLetter).join(', ')));
+    const review = element('ul', '', { className: 'roster' });
+    for (const answer of data.review) {
+        const sent = answer.selected_options === null ? [] : JSON.parse(answer.selected_options);
+        const correct = Number(answer.is_correct) === 1;
+        const result = !sent.length ? 'Sans réponse' : correct ? 'Bonne réponse' : 'Réponse incorrecte';
+        const statusClass = !sent.length ? 'participant-neutral' : correct ? 'participant-positive' : 'participant-negative';
+        const row = element('li', '', { className: statusClass });
+        row.append(element('strong', answer.display_name));
+        const accessibleResult = element('small', result, { className: 'quiz-visually-hidden' });
+        row.append(accessibleResult);
+        if (sent.length) {
+            row.append(element('span', sent.map(answerLetter).join(', '), { className: 'participant-answer' }));
+        }
+        review.append(row);
+    }
+    content.append(review);
+    if (mode === 'host' && data.results) {
+        const details = element('details');
+        details.append(element('summary', 'Notes finales'));
+        const scores = element('ul');
+        data.results.forEach(p => scores.append(element('li', p.display_name + ' · ' +
+            (Math.round(2000 * p.points / data.total) / 100).toLocaleString('fr-FR') + ' / 20')));
+        details.append(scores);
+        content.append(details);
+    }
+}
+
+function draw(data) {
+    if (data.number < questionNumber || (view.startsWith('finished:') && data.status !== 'finished')) return;
+    const key = [data.status, data.number, data.answered, data.name, data.correction_number].join(':');
+    clockEnds = performance.now() + data.remaining * 1000;
+    if (mode === 'play' && data.status === 'running' && data.number > questionNumber) beep();
+    questionNumber = data.number;
+    if (key !== view) {
+        view = key;
+        refreshHandset = null;
+        content.replaceChildren();
+        if (mode === 'play') {
+            drawHandset(data);
+            if (data.status === 'finished') active = false;
+            return;
+        }
+        const title = element('h1', data.title);
+        if (data.status === 'running') {
+            const heading = element('div', '', { className: 'projection-heading' });
+            const details = element('div');
+            details.append(title, element('p', 'Question ' + data.number + ' sur ' + data.total, { className: 'question-progress' }));
+            heading.append(details, createClock());
+            content.append(heading);
+        } else {
+            content.append(title);
+        }
+        if (mode === 'host') {
+            content.append(element('a', 'Ouvrir la projection', { href: '?mode=screen&code=' + code, target: '_blank', rel: 'noopener', className: 'primary' }));
+        }
+        if (data.status === 'waiting') {
+            const lobbyIntro = element('div', '', { className: 'lobby-intro' });
+            lobbyIntro.append(element('h2', 'Salle d’attente'));
+            if (mode === 'screen') lobbyIntro.append(projectionQr());
+            lobbyIntro.append(element('p', 'Code de séance · ' + code));
+            if (mode === 'host') {
+                const start = commandButton('Démarrer', 'start');
+                start.id = 'start';
+                lobbyIntro.append(start, element('p', data.seconds + ' s par question'));
+            }
+            const lobbyCodes = element('div', '', { className: 'lobby-codes' });
+            lobbyCodes.append(element('h3', 'Codes participants', { id: 'roster-heading' }), element('ul', '', { id: 'roster', className: 'roster' }));
+            const lobby = element('div', '', { className: mode === 'screen' ? 'lobby-projection' : 'lobby-host' });
+            lobby.append(lobbyIntro, lobbyCodes);
+            content.append(lobby);
+        } else if (data.status === 'running') {
+            if (mode === 'screen') projectedQuestion(data.question);
+            else {
+                const next = commandButton(data.number === data.total ? 'Terminer les réponses' : 'Question suivante',
+                    'next-question', { number: data.number });
+                next.id = 'next-question';
+                content.append(next);
+            }
+        } else {
+            drawCorrection(data);
+        }
+        if (data.status === 'running') content.append(element('p', '', { id: 'count' }));
+    }
+    const joined = Number(data.counts.joined);
+    const count = document.querySelector('#count');
+    if (count) count.textContent = data.counts.answered + ' / ' + joined + ' réponses';
+    const rosterHeading = document.querySelector('#roster-heading');
+    if (rosterHeading) {
+        rosterHeading.textContent = 'Codes participants (' + joined + '/' + data.roster.length + ')';
+    }
+    const roster = document.querySelector('#roster');
+    if (roster) {
+        roster.replaceChildren(...data.roster.map(p => {
+            const row = element('li', '', { className: p.joined_at ? 'participant-positive' : 'participant-negative' });
+            row.append(element('strong', p.display_name), element('span', p.display_code, { className: 'participant-code' }),
+                element('small', p.joined_at ? 'Connecté' : 'En attente'));
+            return row;
+        }));
+    }
+    const start = document.querySelector('#start');
+    if (start) start.disabled = Number(data.counts.joined) === 0;
+    const next = document.querySelector('#next-question');
+    if (next) next.disabled = Number(data.counts.answered) < Number(data.counts.joined);
+}
+
+async function poll() {
+    if (busy || !active) return;
+    clearTimeout(timer);
+    busy = true;
+    try {
+        draw(await api(mode === 'play' ? 'state' : mode));
+        announce();
+    } catch (error) {
+        if (mode === 'play' && error.status === 401) showJoin();
+        else {
+            announce(error.message);
+            if ([401, 404].includes(error.status)) active = false;
+        }
+    } finally {
+        busy = false;
+        if (active) timer = setTimeout(poll, 900);
+    }
+}
+
+if (mode === 'history') showHistory();
+else if (mode === 'sessions') showLibrary(true);
+else if (mode === 'host' && !code) showLibrary();
+else if (mode === 'play' && !code) showJoin();
+else {
+    active = true;
+    poll();
+}
+function createClock() {
+    const clock = element('div', '', { id: 'clock', className: 'quiz-clock' });
+    clock.setAttribute('role', 'timer');
+    clock.setAttribute('aria-label', 'Temps restant');
+    updateClock(clock);
+    return clock;
+}
+
+function updateClock(clock) {
+    const remaining = Math.max(0, Math.ceil((clockEnds - performance.now()) / 1000));
+    const minutes = String(Math.floor(remaining / 60)).padStart(2, '0');
+    const seconds = String(remaining % 60).padStart(2, '0');
+    const value = minutes + ':' + seconds;
+    if (clock.textContent !== value) clock.textContent = value;
+    clock.dataset.level = remaining <= 5 ? 'critical' : remaining <= 15 ? 'warning' : 'normal';
+    return remaining;
+}
+
+setInterval(() => {
+    const clock = document.querySelector('#clock');
+    if (clock && updateClock(clock) === 0 && refreshHandset) refreshHandset();
+}, 150);

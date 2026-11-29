@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "^(\.git.*|local\.php|config\.json|setup\.token|.*\.sql)$">
+    Require all denied
+</FilesMatch>
