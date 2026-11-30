@@ -77,7 +77,7 @@ header('Referrer-Policy: same-origin');
     <?php elseif ($isExams): ?>
         <script src="script/exams.js?v=1" defer></script>
     <?php elseif (!$denied && !$loginRequired && !in_array($mode, ['home', 'users', 'admin'], true)): ?>
-        <script src="script/quiz.js?v=19" defer></script>
+        <script src="script/quiz.js?v=20" defer></script>
     <?php endif; ?>
 </head>
 <body data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= htmlspecialchars((string) $qrConfig['logo_id'], ENT_QUOTES) ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>">

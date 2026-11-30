@@ -13,7 +13,7 @@ try {
     }
     $input = json_decode(file_get_contents('php://input'), true, 64, JSON_THROW_ON_ERROR);
     $action = $input['action'] ?? '';
-    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'create', 'host', 'screen', 'start', 'delete-session', 'next-question', 'correction'];
+    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'create', 'host', 'screen', 'start', 'delete-session', 'next-question', 'correction'];
     $permission = match (true) {
         $action === 'save-settings' => 'quizz.config.update',
         in_array($action, $hostActions, true) => 'quizz.animate',
@@ -121,18 +121,53 @@ try {
         echo '{}';
         return;
     }
+    if ($action === 'exam-banks') {
+        $banks = quiz_query($db, "SELECT id,level,original_name FROM quiz_exam_files
+            WHERE format='xlsx' ORDER BY level,created_at DESC,id DESC")->fetchAll();
+        echo json_encode($banks, JSON_THROW_ON_ERROR);
+        return;
+    }
     if ($action === 'create') {
         $db->beginTransaction();
         quiz_lock_active_owner($db, $owner);
-        $questionnaire = quiz_query($db, "SELECT id,title,questions FROM questionnaires WHERE id=? AND $questionnaireAccess FOR UPDATE",
-            [$input['id'] ?? 0, ...$accessParams])->fetch();
-        $names = array_values(array_filter(array_map('trim', preg_split('/\R/u', $input['names'] ?? '')), 'strlen'));
-        if (!$questionnaire || !$names) {
-            throw new DomainException('Choisissez un questionnaire et ajoutez des participants.');
+        $type = $input['session_type'] ?? 'custom';
+        if (!in_array($type, ['custom', 'exam'], true)) {
+            throw new DomainException('Choisissez un type de séance valide.');
         }
-        $seconds = filter_var($input['question_seconds'] ?? 60, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3600]]);
+        $exam = $type === 'exam';
+        $names = array_values(array_filter(array_map('trim', preg_split('/\R/u', $input['names'] ?? '')), 'strlen'));
+        if (!$names) {
+            throw new DomainException('Ajoutez des participants.');
+        }
+        $seconds = filter_var($input['question_seconds'] ?? 60, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => $exam ? 30 : 1, 'max_range' => $exam ? 60 : 3600],
+        ]);
         if ($seconds === false) {
-            throw new DomainException('Choisissez une durée de 1 à 3 600 secondes.');
+            throw new DomainException($exam ? 'Choisissez une durée de 30 à 60 secondes.' : 'Choisissez une durée de 1 à 3 600 secondes.');
+        }
+        if ($exam) {
+            require_once __DIR__ . '/../lib/ssiap.php';
+            $bankId = filter_var($input['bank_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $count = filter_var($input['question_count'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10000]]);
+            if (!$bankId || !$count) {
+                throw new DomainException('Choisissez une banque et un nombre de questions valide.');
+            }
+            $bank = quiz_query($db, "SELECT level,contents FROM quiz_exam_files WHERE id=? AND format='xlsx'", [$bankId])->fetch();
+            if (!$bank || !isset(QUIZ_SSIAP_WEIGHTS[(int) $bank['level']])) {
+                throw new DomainException('Cette banque SSIAP est indisponible.');
+            }
+            $level = (int) $bank['level'];
+            $questionnaire = [
+                'id' => null,
+                'title' => 'Examen blanc SSIAP ' . $level,
+                'questions' => json_encode(quiz_ssiap_draw($bank['contents'], $level, $count), JSON_THROW_ON_ERROR),
+            ];
+        } else {
+            $questionnaire = quiz_query($db, "SELECT id,title,questions FROM questionnaires WHERE id=? AND $questionnaireAccess FOR UPDATE",
+                [$input['id'] ?? 0, ...$accessParams])->fetch();
+            if (!$questionnaire) {
+                throw new DomainException('Choisissez un questionnaire.');
+            }
         }
         $code = quiz_code();
         quiz_query($db, 'INSERT INTO sessions (questionnaire_id,owner_subject,public_code,title,questions,question_seconds) VALUES (?,?,?,?,?,?)',

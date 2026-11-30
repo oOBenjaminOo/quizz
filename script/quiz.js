@@ -284,65 +284,124 @@ function openSessionDialog(questionnaires) {
     heading.append(title, close);
     dialog.append(heading, error);
 
-    if (!questionnaires.length) {
-        dialog.append(element('p', 'Créez un questionnaire pour lancer une séance.'));
-    } else {
-        const form = element('form');
-        const selection = element('select', '', { required: true });
-        selection.append(element('option', 'Choisir un questionnaire', { value: '' }));
-        questionnaires.forEach(quiz => selection.append(element('option', quiz.title, { value: quiz.id })));
-        const participants = element('fieldset', '', { className: 'participant-fields' });
-        const rows = element('div', '', { className: 'participant-rows' });
-        const add = button('+', () => addParticipant().focus());
-        add.setAttribute('aria-label', 'Ajouter un participant');
-        add.className = 'participant-add';
-        const participantControls = element('div', '', { className: 'participant-controls' });
-        participantControls.append(rows, add);
-        participants.append(element('legend', 'Participants'), participantControls);
+    const form = element('form');
+    const type = element('select');
+    type.append(element('option', 'Questionnaire personnalisé', { value: 'custom' }),
+        element('option', 'Examen blanc', { value: 'exam' }));
+    const selection = element('select', '', { required: true });
+    selection.append(element('option', 'Choisir un questionnaire', { value: '' }));
+    questionnaires.forEach(quiz => selection.append(element('option', quiz.title, { value: quiz.id })));
+    const questionnaireField = element('div');
+    questionnaireField.append(field('Questionnaire', selection));
+    const level = element('select', '', { required: true });
+    level.append(element('option', 'Choisir un niveau', { value: '' }));
+    const bank = element('select', '', { required: true });
+    const defaults = { 1: 30, 2: 40, 3: 40 };
+    const count = element('input', '', { type: 'number', min: 1, max: 10000, required: true });
+    const bankStatus = element('p', 'Chargement des banques SSIAP…', { role: 'status' });
+    const examFields = element('fieldset', '', { className: 'session-exam-fields', hidden: true, disabled: true });
+    examFields.append(element('legend', 'Examen blanc SSIAP'), bankStatus, field('Niveau SSIAP', level),
+        field('Fichier de questions', bank), field('Nombre de questions', count));
+    let banks = [];
+    let loadingBanks = false;
+    let banksLoaded = false;
 
-        function addParticipant() {
-            const row = element('div', '', { className: 'participant-row' });
-            const name = element('input', '', { required: true, maxLength: 200, placeholder: 'Prénom' });
-            name.setAttribute('aria-label', 'Prénom du participant');
-            const remove = button('-', () => {
-                const participant = name.value.trim();
-                if (participant && !confirm('Êtes-vous sûr de vouloir supprimer le participant « ' + participant + ' » ?')) return;
-                if (rows.children.length === 1) {
-                    name.value = '';
-                    name.focus();
-                    return;
-                }
-                row.remove();
-                add.focus();
-            });
-            remove.className = 'danger';
-            remove.setAttribute('aria-label', 'Retirer ce participant');
-            row.append(name, remove);
-            rows.append(row);
-            return name;
-        }
-
-        addParticipant();
-        const seconds = element('input', '', { type: 'number', value: '60', min: 1, max: 3600, required: true });
-        form.append(field('Questionnaire', selection), field('Temps par question (secondes)', seconds),
-            participants, element('button', 'Créer la séance', { type: 'submit' }));
-        dialog.append(form);
-        formSubmit(form, async () => {
-            error.hidden = true;
-            const names = [...rows.querySelectorAll('input')].map(input => input.value.trim());
-            if (names.some(name => !name)) throw new Error('Renseignez le prénom de chaque participant.');
-            const session = await api('create', { id: selection.value, names: names.join('\n'), question_seconds: Number(seconds.value) });
-            title.textContent = 'Codes participants';
-            const list = element('ul');
-            session.participants.forEach(p => list.append(element('li', p.name + ' · ' + p.code)));
-            const room = element('a', 'Ouvrir la salle d’attente', { href: '?mode=host&code=' + session.code, className: 'primary' });
-            form.replaceWith(element('p', 'Les codes sont aussi affichés dans la salle d’attente.'), list, room);
-            room.focus();
-        }, message => {
-            error.textContent = message;
-            error.hidden = false;
-        });
+    function updateLevel() {
+        const matchingBanks = banks.filter(item => String(item.level) === level.value);
+        bank.replaceChildren(...matchingBanks.map(item =>
+            element('option', item.original_name, { value: item.id })));
+        count.value = defaults[level.value] ?? '';
     }
+
+    async function loadBanks() {
+        if (loadingBanks || banksLoaded) return;
+        loadingBanks = true;
+        try {
+            banks = await api('exam-banks');
+            const levels = [...new Set(banks.map(item => String(item.level)))];
+            levels.forEach(value => level.append(element('option', 'SSIAP ' + value, { value })));
+            bankStatus.textContent = levels.length ? '' : 'Aucune banque .xlsx lisible n’est disponible. Ajoutez-en une dans Administration.';
+            bankStatus.hidden = levels.length > 0;
+            if (levels.length === 1) {
+                level.value = levels[0];
+                updateLevel();
+            }
+            banksLoaded = true;
+        } catch (failure) {
+            bankStatus.textContent = failure.message;
+        } finally {
+            loadingBanks = false;
+        }
+    }
+
+    const seconds = element('input', '', { type: 'number', value: '60', min: 1, max: 3600, required: true });
+    function updateType() {
+        const exam = type.value === 'exam';
+        questionnaireField.hidden = exam;
+        selection.disabled = exam;
+        examFields.hidden = !exam;
+        examFields.disabled = !exam;
+        seconds.min = exam ? 30 : 1;
+        seconds.max = exam ? 60 : 3600;
+        seconds.value = exam ? Math.min(60, Math.max(30, Number(seconds.value) || 60)) : seconds.value;
+        if (exam) loadBanks();
+    }
+    type.addEventListener('change', updateType);
+    level.addEventListener('change', updateLevel);
+
+    const participants = element('fieldset', '', { className: 'participant-fields' });
+    const rows = element('div', '', { className: 'participant-rows' });
+    const add = button('+', () => addParticipant().focus());
+    add.setAttribute('aria-label', 'Ajouter un participant');
+    add.className = 'participant-add';
+    const participantControls = element('div', '', { className: 'participant-controls' });
+    participantControls.append(rows, add);
+    participants.append(element('legend', 'Participants'), participantControls);
+
+    function addParticipant() {
+        const row = element('div', '', { className: 'participant-row' });
+        const name = element('input', '', { required: true, maxLength: 200, placeholder: 'Prénom' });
+        name.setAttribute('aria-label', 'Prénom du participant');
+        const remove = button('-', () => {
+            const participant = name.value.trim();
+            if (participant && !confirm('Êtes-vous sûr de vouloir supprimer le participant « ' + participant + ' » ?')) return;
+            if (rows.children.length === 1) {
+                name.value = '';
+                name.focus();
+                return;
+            }
+            row.remove();
+            add.focus();
+        });
+        remove.className = 'danger';
+        remove.setAttribute('aria-label', 'Retirer ce participant');
+        row.append(name, remove);
+        rows.append(row);
+        return name;
+    }
+
+    addParticipant();
+    form.append(field('Type de séance', type), questionnaireField, examFields, field('Temps par question (secondes)', seconds),
+        participants, element('button', 'Créer la séance', { type: 'submit' }));
+    dialog.append(form);
+    formSubmit(form, async () => {
+        error.hidden = true;
+        const names = [...rows.querySelectorAll('input')].map(input => input.value.trim());
+        if (names.some(name => !name)) throw new Error('Renseignez le prénom de chaque participant.');
+        const exam = type.value === 'exam';
+        const source = exam ? { bank_id: bank.value, question_count: Number(count.value) } : { id: selection.value };
+        const session = await api('create', { ...source, session_type: type.value, names: names.join('\n'),
+            question_seconds: Number(seconds.value) });
+        title.textContent = 'Codes participants';
+        const list = element('ul');
+        session.participants.forEach(p => list.append(element('li', p.name + ' · ' + p.code)));
+        const room = element('a', 'Ouvrir la salle d’attente', { href: '?mode=host&code=' + session.code, className: 'primary' });
+        form.replaceWith(element('p', 'Les codes sont aussi affichés dans la salle d’attente.'), list, room);
+        room.focus();
+    }, message => {
+        error.textContent = message;
+        error.hidden = false;
+    });
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     content.append(dialog);
     dialog.showModal();

@@ -15,7 +15,7 @@
         <?php if ($canManageExamFiles): ?>
             <a class="admin-card" href="?mode=admin&amp;section=exams">
                 <span aria-hidden="true">📁</span>
-                <h2>Examens blancs SSIAP</h2>
+                <h2>Gestion des fichiers d’examen blanc</h2>
                 <p>Gérer les fichiers d’examens blancs par niveau.</p>
             </a>
         <?php endif; ?>

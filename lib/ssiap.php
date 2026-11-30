@@ -1,0 +1,177 @@
+<?php
+declare(strict_types=1);
+
+const QUIZ_SSIAP_WEIGHTS = [
+    1 => [4, 5, 1, 1, 3, 3, 4, 4, 5],
+    2 => [5, 3, 4, 8, 5, 3, 3, 7, 2],
+    3 => [2, 2, 11, 11, 3, 3, 3, 4, 1],
+];
+
+function quiz_ssiap_xml(ZipArchive $archive, string $path): SimpleXMLElement
+{
+    $entry = $archive->statName($path);
+    if (!$entry || $entry['size'] > 4194304) {
+        throw new DomainException('Une feuille ou une ressource du classeur est absente ou trop volumineuse.');
+    }
+    $contents = $archive->getFromName($path);
+    $xml = $contents === false ? false : @simplexml_load_string($contents, SimpleXMLElement::class, LIBXML_NONET);
+    if (!$xml) {
+        throw new DomainException('Le classeur contient une feuille ou une ressource illisible.');
+    }
+    return $xml;
+}
+
+function quiz_ssiap_cell_text(SimpleXMLElement $cell): string
+{
+    return implode('', array_map('strval', $cell->xpath('./*[local-name()="t"] | ./*[local-name()="r"]/*[local-name()="t"]') ?: []));
+}
+
+function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme): array
+{
+    $questions = [];
+    $current = null;
+    $finish = static function () use (&$current, &$questions, $theme): void {
+        if ($current === null || ($current['text'] === '' && !$current['choices'] && !$current['answers'])) {
+            return;
+        }
+        ksort($current['choices']);
+        $numbers = array_keys($current['choices']);
+        $correct = [];
+        foreach ($current['answers'] as $answer) {
+            $index = array_search($answer, $numbers, true);
+            if ($index === false) {
+                throw new DomainException('Une bonne réponse est introuvable dans le thème « ' . $theme . ' ».');
+            }
+            $correct[] = $index;
+        }
+        try {
+            $questions[] = quiz_questions([[
+                'text' => $current['text'],
+                'options' => array_values($current['choices']),
+                'correct' => $correct,
+                'multiple' => count($correct) > 1,
+            ]])[0] + ['theme' => $theme];
+        } catch (DomainException) {
+            throw new DomainException('Question incomplète ou correction invalide dans le thème « ' . $theme . ' ».');
+        }
+    };
+
+    foreach ($sheet->children()->sheetData->row as $row) {
+        $values = ['A' => '', 'B' => ''];
+        foreach ($row->c as $cell) {
+            if (!preg_match('/^([AB])[0-9]+$/D', (string) $cell['r'], $match)) {
+                continue;
+            }
+            $values[$match[1]] = trim(match ((string) $cell['t']) {
+                's' => $strings[(int) $cell->v] ?? '',
+                'inlineStr' => quiz_ssiap_cell_text($cell->is),
+                default => (string) $cell->v,
+            });
+        }
+        $label = mb_strtolower($values['A']);
+        $value = $values['B'];
+        if ($label === 'question') {
+            $finish();
+            $current = ['text' => '', 'choices' => [], 'answers' => []];
+        } elseif ($current !== null) {
+            if (preg_match('/^réponse\s+(\d+)\s*:?$/uD', $label, $match) && $value !== '') {
+                $current['choices'][(int) $match[1]] = $value;
+            } elseif ($label === 'libellé' || str_starts_with($label, 'texte de la question')) {
+                $current['text'] = $value;
+            } elseif (str_starts_with($label, 'la') && str_contains($label, 'bonne') && str_contains($label, 'réponse')) {
+                $current['answers'] = preg_match('~^\d+(?:[\s,;/]+\d+)*$~D', $value)
+                    ? array_values(array_unique(array_map('intval', preg_split('~[\s,;/]+~', $value))))
+                    : [];
+            }
+        }
+    }
+    $finish();
+    return $questions;
+}
+
+function quiz_ssiap_bank(string $file): array
+{
+    if (!class_exists(ZipArchive::class) || !function_exists('simplexml_load_string')) {
+        throw new DomainException('Activez les extensions PHP zip et SimpleXML pour lire les banques SSIAP.');
+    }
+    $archive = new ZipArchive();
+    if ($archive->open($file, ZipArchive::RDONLY) !== true) {
+        throw new DomainException('La banque SSIAP doit être un classeur .xlsx lisible.');
+    }
+    try {
+        $book = quiz_ssiap_xml($archive, 'xl/workbook.xml');
+        $sheets = $book->children()->sheets->sheet;
+        if (count($sheets) !== 9) {
+            throw new DomainException('La banque SSIAP doit contenir neuf feuilles thématiques, dans l’ordre du barème.');
+        }
+        $relations = [];
+        foreach (quiz_ssiap_xml($archive, 'xl/_rels/workbook.xml.rels')->children() as $relation) {
+            $relations[(string) $relation['Id']] = (string) $relation['Target'];
+        }
+        $strings = [];
+        if ($archive->locateName('xl/sharedStrings.xml') !== false) {
+            foreach (quiz_ssiap_xml($archive, 'xl/sharedStrings.xml')->children()->si as $text) {
+                $strings[] = quiz_ssiap_cell_text($text);
+            }
+        }
+        $themes = [];
+        foreach ($sheets as $sheet) {
+            $id = (string) $sheet->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'];
+            $target = $relations[$id] ?? '';
+            if (!preg_match('~^(?:/xl/)?(worksheets/[^/]+\.xml)$~D', $target, $match)) {
+                throw new DomainException('Une feuille thématique est introuvable.');
+            }
+            $themes[] = quiz_ssiap_sheet(quiz_ssiap_xml($archive, 'xl/' . $match[1]), $strings, (string) $sheet['name']);
+        }
+        return $themes;
+    } finally {
+        $archive->close();
+    }
+}
+
+function quiz_ssiap_allocate(array $capacities, int $level, int $count): array
+{
+    $weights = QUIZ_SSIAP_WEIGHTS[$level];
+    $totalWeight = array_sum($weights);
+    if ($count < 1 || $count > array_sum($capacities)) {
+        throw new DomainException('Nombre de questions disponible dans cette banque : ' . array_sum($capacities) . '.');
+    }
+    $quotas = array_fill(0, count($weights), 0);
+    for ($remaining = $count; $remaining > 0; --$remaining) {
+        $bestScore = PHP_INT_MIN;
+        $bestTheme = 0;
+        foreach ($weights as $index => $weight) {
+            $score = $count * $weight - $quotas[$index] * $totalWeight;
+            if ($quotas[$index] < $capacities[$index] && $score > $bestScore) {
+                $bestScore = $score;
+                $bestTheme = $index;
+            }
+        }
+        ++$quotas[$bestTheme];
+    }
+    return $quotas;
+}
+
+function quiz_ssiap_draw(string $contents, int $level, int $count): array
+{
+    $file = tmpfile();
+    if ($file === false) {
+        throw new RuntimeException('Impossible de préparer le classeur SSIAP.');
+    }
+    try {
+        if (fwrite($file, $contents) !== strlen($contents) || !fflush($file)) {
+            throw new RuntimeException('Impossible de lire le classeur SSIAP.');
+        }
+        $themes = quiz_ssiap_bank(stream_get_meta_data($file)['uri']);
+    } finally {
+        fclose($file);
+    }
+
+    $quotas = quiz_ssiap_allocate(array_map('count', $themes), $level, $count);
+    $selected = [];
+    foreach ($themes as $index => $questions) {
+        shuffle($questions);
+        array_push($selected, ...array_slice($questions, 0, $quotas[$index]));
+    }
+    return $selected;
+}

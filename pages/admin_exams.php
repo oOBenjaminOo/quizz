@@ -10,7 +10,7 @@ unset($_SESSION['quiz_exam_notice']);
 $examCsrf = htmlspecialchars(portal_csrf_token(), ENT_QUOTES);
 ?>
 <section aria-labelledby="exam-title">
-    <h1 id="exam-title">Examens blancs SSIAP</h1>
+    <h1 id="exam-title">Gestion des fichiers d’examen blanc</h1>
     <?php if ($examNotice): ?>
         <p role="<?= $examNotice[1] ? 'alert' : 'status' ?>"><?= htmlspecialchars($examNotice[0], ENT_QUOTES) ?></p>
     <?php endif; ?>
