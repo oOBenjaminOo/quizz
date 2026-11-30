@@ -1,5 +1,11 @@
 # Changelog
 
+## Sur la branche main
+
+- La salle animateur affiche en temps réel qui a répondu à la question en cours. Les cases passent du gris au vert à l’enregistrement d’une réponse, quelle que soit sa justesse, et reviennent au gris à chaque nouvelle question. Le compteur reste visible en projection.
+- Gestion des banques SSIAP `.xlsxs` et `.xlsx` dans l’administration et génération de séances d’examen blanc pour les niveaux 1, 2 et 3 selon les barèmes par thème.
+- Correction du libellé de la permission de gestion des fichiers SSIAP pour les installations existantes.
+
 ## 1.0.4 - 2026-11-29
 
 - Nouvelle icône Quizz avec un point d’interrogation rouge et une bordure transparente, utilisée comme favicon et comme logo par défaut des QR codes.

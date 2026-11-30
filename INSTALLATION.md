@@ -29,8 +29,31 @@ Le moteur de QR code est inclus sous licence MIT. Le fichier `ops/schema.sql` es
 
 Appliquez les migrations selon les fonctionnalités déjà installées. Importez `ops/006-public-protege.sql` si la protection des questionnaires publics est absente. Importez `ops/007-exam-files.sql` dans la base Quizz avant de déployer la rubrique **Gestion des fichiers d’examen blanc**. Vous pouvez réexécuter ce script pour corriger le libellé du droit SSIAP. Les attributions existantes sont conservées.
 
+Pour activer les séances d’examen blanc sur une instance existante, importez ensuite `ops/008-exam-sessions.sql`. Une installation neuve crée directement ces tables à partir de `ops/schema.sql`.
+
+## Examens blancs SSIAP
+
 Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration > Examens blancs SSIAP**. Le dépôt conserve chaque fichier tel quel. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
 
-Pour activer les séances générées, importez ensuite `ops/008-exam-sessions.sql`. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le niveau et une banque `.xlsxs` ou `.xlsx`. Le classeur doit contenir neuf feuilles dans l’ordre du barème SSIAP.
+Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le niveau, la banque et le nombre de questions. Les valeurs par défaut sont de 30 pour le SSIAP 1 et de 40 pour les SSIAP 2 et 3. La banque doit comporter neuf feuilles dans l’ordre du barème SSIAP.
 
-Pour les banques `.xlsxs`, placez le fichier privé `ssiap.key` à côté de `config.json` (par défaut `/etc/quizz-standalone/ssiap.key`). Il doit contenir le paramètre de déchiffrement de 16 octets encodé en 32 caractères hexadécimaux. Limitez la lecture au compte exécutant PHP et conservez le fichier hors de la racine web et du dépôt. L’application lit les banques déjà déposées sans modifier les fichiers d’origine.
+### Installer la clé des banques chiffrées
+
+Pour lire les banques `.xlsxs`, récupérez le fichier `ssiap.key` auprès de la personne qui fournit ces banques. Les mainteneurs CHS habilités disposent d’une copie dans le dépôt privé Quizz CHS. Utilisez la clé correspondant aux banques. Le fichier contient le paramètre de déchiffrement de 16 octets encodé en 32 caractères hexadécimaux. Les classeurs `.xlsx` ordinaires se lisent sans clé.
+
+Si PHP s’exécute sous le compte `www-data`, installez le fichier depuis le répertoire privé où vous l’avez récupéré.
+
+```sh
+sudo install -o root -g www-data -m 0640 ./ssiap.key /etc/quizz-standalone/ssiap.key
+sudo -u www-data test -r /etc/quizz-standalone/ssiap.key
+```
+
+Si `QUIZZ_CONFIG_FILE` utilise un chemin personnalisé, placez `ssiap.key` dans le même dossier que `config.json`. Ce dossier doit rester hors de la racine web. Conservez une copie privée de la clé pour les réinstallations et transférez-la séparément du code.
+
+Pour vérifier l’installation, créez une séance d’examen blanc à partir d’une banque `.xlsxs` et contrôlez que le niveau et le nombre de questions attendus sont proposés.
+
+## Vérifier le suivi des réponses
+
+Lancez une séance de test avec deux participants et ouvrez la salle animateur ainsi que la projection. Faites répondre un participant et vérifiez que seule sa case passe au vert, quelle que soit sa réponse. La projection affiche le nombre de réponses. Passez à la question suivante pour vérifier que les cases redeviennent grises. La justesse s’affiche lors de la correction.
+
+La mise à jour de cet affichage ne nécessite aucune migration SQL.
