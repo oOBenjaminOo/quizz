@@ -123,7 +123,7 @@ try {
     }
     if ($action === 'exam-banks') {
         $banks = quiz_query($db, "SELECT id,level,original_name FROM quiz_exam_files
-            WHERE format='xlsx' ORDER BY level,created_at DESC,id DESC")->fetchAll();
+            WHERE format IN ('xlsxs','xlsx') ORDER BY level,created_at DESC,id DESC")->fetchAll();
         echo json_encode($banks, JSON_THROW_ON_ERROR);
         return;
     }
@@ -152,7 +152,7 @@ try {
             if (!$bankId || !$count) {
                 throw new DomainException('Choisissez une banque et un nombre de questions valide.');
             }
-            $bank = quiz_query($db, "SELECT level,contents FROM quiz_exam_files WHERE id=? AND format='xlsx'", [$bankId])->fetch();
+            $bank = quiz_query($db, "SELECT level,format,contents FROM quiz_exam_files WHERE id=? AND format IN ('xlsxs','xlsx')", [$bankId])->fetch();
             if (!$bank || !isset(QUIZ_SSIAP_WEIGHTS[(int) $bank['level']])) {
                 throw new DomainException('Cette banque SSIAP est indisponible.');
             }
@@ -160,7 +160,7 @@ try {
             $questionnaire = [
                 'id' => null,
                 'title' => 'Examen blanc SSIAP ' . $level,
-                'questions' => json_encode(quiz_ssiap_draw($bank['contents'], $level, $count), JSON_THROW_ON_ERROR),
+                'questions' => json_encode(quiz_ssiap_draw($bank['contents'], $level, $count, $bank['format']), JSON_THROW_ON_ERROR),
             ];
         } else {
             $questionnaire = quiz_query($db, "SELECT id,title,questions FROM questionnaires WHERE id=? AND $questionnaireAccess FOR UPDATE",

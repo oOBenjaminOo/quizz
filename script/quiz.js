@@ -320,7 +320,7 @@ function openSessionDialog(questionnaires) {
             banks = await api('exam-banks');
             const levels = [...new Set(banks.map(item => String(item.level)))];
             levels.forEach(value => level.append(element('option', 'SSIAP ' + value, { value })));
-            bankStatus.textContent = levels.length ? '' : 'Aucune banque .xlsx lisible n’est disponible. Ajoutez-en une dans Administration.';
+            bankStatus.textContent = levels.length ? '' : 'Aucune banque SSIAP disponible. Ajoutez-en une dans Administration.';
             bankStatus.hidden = levels.length > 0;
             if (levels.length === 1) {
                 level.value = levels[0];

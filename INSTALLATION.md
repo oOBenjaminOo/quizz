@@ -4,7 +4,7 @@ Le dossier `Quizz/` est une application PHP utilisable à la racine d’un site 
 
 ## Installation
 
-1. Préparez PHP 8.1 ou supérieur avec PDO MySQL, mbstring, GD pour les logos et zip et SimpleXML pour les banques SSIAP, ainsi qu’un serveur MariaDB et un site HTTPS. Si le HTTPS se termine sur un proxy de confiance, exposez la variable d’environnement PHP `QUIZZ_HTTPS=1` sur ce site.
+1. Préparez PHP 8.1 ou supérieur avec PDO MySQL, mbstring, GD pour les logos ainsi que zip, SimpleXML et OpenSSL pour les banques SSIAP, ainsi qu’un serveur MariaDB et un site HTTPS. Si le HTTPS se termine sur un proxy de confiance, exposez la variable d’environnement PHP `QUIZZ_HTTPS=1` sur ce site.
 2. Copiez le dossier `Quizz/` dans la racine web. Sur Ubuntu avec Apache exécuté par `www-data`, préparez un dossier de configuration hors racine web et un code d’installation :
 
    ```sh
@@ -31,4 +31,6 @@ Appliquez les migrations selon les fonctionnalités déjà installées. Importez
 
 Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration > Examens blancs SSIAP**. Le dépôt conserve chaque fichier tel quel. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
 
-Pour activer les séances générées, importez ensuite `ops/008-exam-sessions.sql`. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc** et sélectionnez une banque `.xlsx` en clair. Elle doit contenir neuf feuilles dans l’ordre du barème SSIAP. Les fichiers `.xlsxs` peuvent être archivés dans l’administration.
+Pour activer les séances générées, importez ensuite `ops/008-exam-sessions.sql`. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le niveau et une banque `.xlsxs` ou `.xlsx`. Le classeur doit contenir neuf feuilles dans l’ordre du barème SSIAP.
+
+Pour les banques `.xlsxs`, placez le fichier privé `ssiap.key` à côté de `config.json` (par défaut `/etc/quizz-standalone/ssiap.key`). Il doit contenir le paramètre de déchiffrement de 16 octets encodé en 32 caractères hexadécimaux. Limitez la lecture au compte exécutant PHP et conservez le fichier hors de la racine web et du dépôt. L’application lit les banques déjà déposées sans modifier les fichiers d’origine.

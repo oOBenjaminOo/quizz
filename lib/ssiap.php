@@ -15,7 +15,7 @@ function quiz_ssiap_xml(ZipArchive $archive, string $path): SimpleXMLElement
     }
     $contents = $archive->getFromName($path);
     $xml = $contents === false ? false : @simplexml_load_string($contents, SimpleXMLElement::class, LIBXML_NONET);
-    if (!$xml) {
+    if ($xml === false) {
         throw new DomainException('Le classeur contient une feuille ou une ressource illisible.');
     }
     return $xml;
@@ -76,11 +76,12 @@ function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme
         } elseif ($current !== null) {
             if (preg_match('/^réponse\s+(\d+)\s*:?$/uD', $label, $match) && $value !== '') {
                 $current['choices'][(int) $match[1]] = $value;
-            } elseif ($label === 'libellé' || str_starts_with($label, 'texte de la question')) {
+            } elseif ($label === 'libellé' || str_starts_with($label, 'texte de la question')
+                || ($label === '' && $value !== '' && $current['text'] === '' && !$current['choices'] && !$current['answers'])) {
                 $current['text'] = $value;
             } elseif (str_starts_with($label, 'la') && str_contains($label, 'bonne') && str_contains($label, 'réponse')) {
-                $current['answers'] = preg_match('~^\d+(?:[\s,;/]+\d+)*$~D', $value)
-                    ? array_values(array_unique(array_map('intval', preg_split('~[\s,;/]+~', $value))))
+                $current['answers'] = preg_match('~^\d+(?:[\s,;/.]+\d+)*$~D', $value)
+                    ? array_values(array_unique(array_map('intval', preg_split('~[\s,;/.]+~', $value))))
                     : [];
             }
         }
@@ -89,7 +90,7 @@ function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme
     return $questions;
 }
 
-function quiz_ssiap_bank(string $file): array
+function quiz_ssiap_bank(string $file, int $level): array
 {
     if (!class_exists(ZipArchive::class) || !function_exists('simplexml_load_string')) {
         throw new DomainException('Activez les extensions PHP zip et SimpleXML pour lire les banques SSIAP.');
@@ -99,6 +100,14 @@ function quiz_ssiap_bank(string $file): array
         throw new DomainException('La banque SSIAP doit être un classeur .xlsx lisible.');
     }
     try {
+        if ($archive->locateName('docProps/custom.xml') !== false) {
+            $metadata = quiz_ssiap_xml($archive, 'docProps/custom.xml');
+            foreach ($metadata->xpath('/*/*[local-name()="property"][@name="NUM_EXAMEN"]/*') ?: [] as $exam) {
+                if ((int) $exam !== $level) {
+                    throw new DomainException('Le niveau du classeur ne correspond pas au niveau choisi dans l’administration.');
+                }
+            }
+        }
         $book = quiz_ssiap_xml($archive, 'xl/workbook.xml');
         $sheets = $book->children()->sheets->sheet;
         if (count($sheets) !== 9) {
@@ -152,8 +161,35 @@ function quiz_ssiap_allocate(array $capacities, int $level, int $count): array
     return $quotas;
 }
 
-function quiz_ssiap_draw(string $contents, int $level, int $count): array
+function quiz_ssiap_decode(string $contents, string $format): string
 {
+    if ($format === 'xlsxs') {
+        $path = dirname(quiz_config_path()) . '/ssiap.key';
+        $hex = is_readable($path) ? @file_get_contents($path, false, null, 0, 128) : false;
+        if ($hex === false || !preg_match('/^[0-9a-f]{32}$/iD', trim($hex))) {
+            throw new DomainException('La lecture des banques .xlsxs doit être configurée sur le serveur.');
+        }
+        if (!function_exists('openssl_decrypt')) {
+            throw new DomainException('Activez l’extension PHP OpenSSL pour lire les banques .xlsxs.');
+        }
+        $parameter = hex2bin(trim($hex));
+        $decoded = $contents !== '' && strlen($contents) % 16 === 0
+            ? openssl_decrypt($contents, 'aes-128-cbc', $parameter, OPENSSL_RAW_DATA, $parameter)
+            : false;
+        if ($decoded === false || !str_starts_with($decoded, "PK\x03\x04")) {
+            throw new DomainException('Impossible de lire cette banque .xlsxs.');
+        }
+        return $decoded;
+    }
+    if ($format !== 'xlsx' || !str_starts_with($contents, "PK\x03\x04")) {
+        throw new DomainException('Le fichier doit être une banque SSIAP .xlsxs ou un classeur .xlsx lisible.');
+    }
+    return $contents;
+}
+
+function quiz_ssiap_draw(string $contents, int $level, int $count, string $format = 'xlsx'): array
+{
+    $contents = quiz_ssiap_decode($contents, $format);
     $file = tmpfile();
     if ($file === false) {
         throw new RuntimeException('Impossible de préparer le classeur SSIAP.');
@@ -162,7 +198,7 @@ function quiz_ssiap_draw(string $contents, int $level, int $count): array
         if (fwrite($file, $contents) !== strlen($contents) || !fflush($file)) {
             throw new RuntimeException('Impossible de lire le classeur SSIAP.');
         }
-        $themes = quiz_ssiap_bank(stream_get_meta_data($file)['uri']);
+        $themes = quiz_ssiap_bank(stream_get_meta_data($file)['uri'], $level);
     } finally {
         fclose($file);
     }
