@@ -39,7 +39,7 @@ Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le ni
 
 ### Installer la clé des banques chiffrées
 
-Pour lire les banques `.xlsxs`, récupérez le fichier `ssiap.key` auprès de la personne qui fournit ces banques. Les mainteneurs CHS habilités disposent d’une copie dans le dépôt privé Quizz CHS. Utilisez la clé correspondant aux banques. Le fichier contient le paramètre de déchiffrement de 16 octets encodé en 32 caractères hexadécimaux. Les classeurs `.xlsx` ordinaires se lisent sans clé.
+Pour lire les banques `.xlsxs`, récupérez le fichier `ssiap.key` auprès de la personne qui fournit ces banques. Les mainteneurs habilités disposent d’une copie dans le dépôt privé. Utilisez la clé correspondant aux banques. Le fichier contient le paramètre de déchiffrement de 16 octets encodé en 32 caractères hexadécimaux. Les classeurs `.xlsx` ordinaires se lisent sans clé.
 
 Si PHP s’exécute sous le compte `www-data`, installez le fichier depuis le répertoire privé où vous l’avez récupéré.
 
