@@ -37,6 +37,25 @@ Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fic
 
 Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le niveau, la banque et le nombre de questions. Les valeurs par défaut sont de 30 pour le SSIAP 1 et de 40 pour les SSIAP 2 et 3. La banque doit comporter neuf feuilles dans l’ordre du barème SSIAP.
 
+### Essayer et créer une banque `.xlsx`
+
+Téléchargez la [banque d’exemple SSIAP 1](examples/banque-exemple-ssiap-1.xlsx). Elle contient 30 questions de démonstration réparties sur neuf onglets et s’importe sans clé.
+
+1. Déposez le classeur dans **Administration > Examens blancs SSIAP** en sélectionnant **SSIAP 1**.
+2. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, puis le niveau **SSIAP 1** et la banque importée. Choisissez jusqu’à 30 questions.
+3. Pour créer votre banque, dupliquez le classeur et conservez les neuf onglets dans l’ordre du barème du niveau choisi. Quizz applique les quotas selon la position des onglets. Ajoutez vos questions en dupliquant un bloc complet dans l’onglet du thème.
+
+La colonne A contient les libellés attendus par Quizz. La colonne B contient le texte et les valeurs à modifier.
+
+| Colonne A | Colonne B |
+| --- | --- |
+| `Question` | Un numéro pour repérer le bloc dans le classeur |
+| `Libellé` | Le texte de la question |
+| `Réponse 1`, `Réponse 2`, etc. | Une proposition par ligne, avec au moins deux propositions |
+| `La bonne réponse` | Le numéro de la bonne proposition, par exemple `2`, ou les numéros séparés par des virgules pour une question à choix multiple, par exemple `1, 3` |
+
+Enregistrez votre copie en `.xlsx` et choisissez son niveau au moment du dépôt. Les questions du modèle illustrent le format. Les références utilisées pour les rédiger sont disponibles auprès de l’[INRS](https://www.inrs.fr/risques/incendie-lieu-travail/conditions-survenue.html) et sur [Légifrance pour les ERP](https://www.legifrance.gouv.fr/loda/id/LEGISCTA000020303904/2025-03-28), [les IGH](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819083/) et [les missions des agents SSIAP](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000448223/2026-06-18).
+
 ### Installer la clé des banques chiffrées
 
 Pour lire les banques `.xlsxs`, récupérez le fichier `ssiap.key` auprès de la personne qui fournit ces banques. Les mainteneurs habilités disposent d’une copie dans le dépôt privé. Utilisez la clé correspondant aux banques. Le fichier contient le paramètre de déchiffrement de 16 octets encodé en 32 caractères hexadécimaux. Les classeurs `.xlsx` ordinaires se lisent sans clé.

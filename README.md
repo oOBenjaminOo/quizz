@@ -12,6 +12,10 @@ Quizz est une application web autonome pour animer des questionnaires en direct.
 - Questionnaires publics ou privés, comptes et permissions propres à l’instance.
 - Personnalisation du QR code et de son logo.
 
+## Banque d’exemple SSIAP
+
+Le [classeur SSIAP 1 non chiffré](examples/banque-exemple-ssiap-1.xlsx) contient 30 questions modifiables. Utilisez-le pour tester une séance ou comme modèle pour créer votre propre banque. [Instructions d’import et format du classeur](INSTALLATION.md#essayer-et-créer-une-banque-xlsx).
+
 ## Installation
 
 Prérequis : PHP 8.1 ou supérieur avec PDO MySQL et mbstring, GD pour l’import des logos, MariaDB et un site servi en HTTPS. Le moteur de QR code est inclus. Pour les examens blancs SSIAP, consultez aussi [les prérequis et la configuration de la clé](INSTALLATION.md#examens-blancs-ssiap).
