@@ -161,6 +161,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .roster .participant-negative small { color: #fecaca; }
 .roster .participant-neutral small { color: #e2e8f0; }
 .participant-answer { font-weight: 750; }
+.response-roster li { min-height: 3.5rem; }
 
 .quiz-clock {
     display: inline-grid;

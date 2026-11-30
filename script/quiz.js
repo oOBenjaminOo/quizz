@@ -627,6 +627,19 @@ function drawCorrection(data) {
     }
 }
 
+function updateResponseRoster(list, participants) {
+    const status = JSON.stringify(participants);
+    if (list.dataset.status === status) return;
+    list.dataset.status = status;
+    list.replaceChildren(...participants.map(participant => {
+        const answered = Number(participant.answered) === 1;
+        const row = element('li', '', { className: answered ? 'participant-positive' : 'participant-neutral' });
+        row.append(element('strong', participant.display_name),
+            element('small', answered ? 'Réponse enregistrée' : 'En attente de réponse'));
+        return row;
+    }));
+}
+
 function draw(data) {
     if (data.number < questionNumber || (view.startsWith('finished:') && data.status !== 'finished')) return;
     const key = [data.status, data.number, data.answered, data.name, data.correction_number].join(':');
@@ -676,16 +689,21 @@ function draw(data) {
                 const next = commandButton(data.number === data.total ? 'Terminer les réponses' : 'Question suivante',
                     'next-question', { number: data.number });
                 next.id = 'next-question';
-                content.append(next);
+                const responseHeading = element('h2', 'Réponses des participants', { id: 'response-roster-heading' });
+                const responses = element('ul', '', { id: 'response-roster', className: 'roster response-roster' });
+                responses.setAttribute('aria-labelledby', responseHeading.id);
+                content.append(next, responseHeading, responses);
             }
         } else {
             drawCorrection(data);
         }
-        if (data.status === 'running') content.append(element('p', '', { id: 'count' }));
+        if (data.status === 'running' && mode === 'screen') content.append(element('p', '', { id: 'count' }));
     }
     const joined = Number(data.counts.joined);
     const count = document.querySelector('#count');
     if (count) count.textContent = data.counts.answered + ' / ' + joined + ' réponses';
+    const responseRoster = document.querySelector('#response-roster');
+    if (responseRoster) updateResponseRoster(responseRoster, data.response_roster ?? []);
     const rosterHeading = document.querySelector('#roster-heading');
     if (rosterHeading) {
         rosterHeading.textContent = 'Codes participants (' + joined + '/' + data.roster.length + ')';

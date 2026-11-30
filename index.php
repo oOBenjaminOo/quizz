@@ -60,7 +60,7 @@ header('Referrer-Policy: same-origin');
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quizz</title>
     <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png?v=2">
-    <link rel="stylesheet" href="config/quiz.css?v=18">
+    <link rel="stylesheet" href="config/quiz.css?v=19">
     <?php if ($mode === 'users' && $canManageUsers && !$loginRequired): ?>
         <link rel="stylesheet" href="config/users.css?v=1">
         <script src="script/users.js?v=1" defer></script>
@@ -77,7 +77,7 @@ header('Referrer-Policy: same-origin');
     <?php elseif ($isExams): ?>
         <script src="script/exams.js?v=1" defer></script>
     <?php elseif (!$denied && !$loginRequired && !in_array($mode, ['home', 'users', 'admin'], true)): ?>
-        <script src="script/quiz.js?v=21" defer></script>
+        <script src="script/quiz.js?v=22" defer></script>
     <?php endif; ?>
 </head>
 <body data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= htmlspecialchars((string) $qrConfig['logo_id'], ENT_QUOTES) ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>">

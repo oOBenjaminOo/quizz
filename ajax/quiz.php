@@ -312,6 +312,11 @@ try {
         if ($action === 'screen') {
             $output['question'] = $questions[$number - 1];
             unset($output['question']['correct']);
+        } elseif (in_array($action, ['host', 'start', 'next-question'], true)) {
+            $output['response_roster'] = quiz_query($db, 'SELECT p.display_name, (a.participant_id IS NOT NULL) AS answered
+                FROM participants p LEFT JOIN answers a ON a.session_id=p.session_id AND a.participant_id=p.id
+                    AND a.question_number=?
+                WHERE p.session_id=? AND p.joined_at IS NOT NULL ORDER BY p.id', [$number, $id])->fetchAll();
         }
     }
     if (($action === 'host' || $action === 'screen') && $session['status'] === 'waiting') {
