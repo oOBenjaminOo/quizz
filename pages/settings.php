@@ -1,7 +1,7 @@
-<?php if (empty($canConfigure) && empty($canManageQr)) { http_response_code(403); exit; } ?>
+<?php if (empty($isGeneral) && empty($isQrSettings)) { http_response_code(403); exit; } ?>
 <section aria-labelledby="settings-title">
-    <h1 id="settings-title">Paramètres de Quizz</h1>
-    <?php if ($canConfigure): ?>
+    <h1 id="settings-title"><?= $isGeneral ? "Adresse publique" : "QR code des séances" ?></h1>
+    <?php if ($isGeneral): ?>
     <form id="quiz-settings">
         <label for="public-url">Adresse HTTPS publique</label>
         <input id="public-url" name="public_url" type="url" maxlength="2048"
@@ -10,9 +10,8 @@
         <button type="submit">Enregistrer</button>
     </form>
     <?php endif; ?>
-    <?php if ($canManageQr): ?>
+    <?php if ($isQrSettings): ?>
     <?php $logos = quiz_query(quiz_db(), 'SELECT id,name FROM quiz_qr_logos ORDER BY name,id')->fetchAll(); ?>
-    <h2>QR code des séances</h2>
     <div class="qr-settings">
         <div>
             <form id="qr-config">

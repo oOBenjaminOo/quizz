@@ -26,11 +26,15 @@ if ($action !== 'login') {
 }
 
 $mode = $_POST['mode'] ?? 'host';
-if (!in_array($mode, ['host', 'screen', 'settings', 'history', 'sessions', 'login', 'users'], true)) {
+if (!in_array($mode, ['host', 'screen', 'settings', 'admin', 'history', 'sessions', 'login', 'users'], true)) {
     $mode = 'host';
 }
 $code = $_POST['code'] ?? '';
 $destination = '../?mode=' . $mode;
+$section = $_POST['section'] ?? '';
+if ($mode === 'admin' && in_array($section, ['general', 'qr', 'exams'], true)) {
+    $destination .= '&section=' . $section;
+}
 if (is_string($code) && preg_match('/^[A-F0-9]{12}$/D', $code)) {
     $destination .= '&code=' . $code;
 }

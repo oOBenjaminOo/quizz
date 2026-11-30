@@ -19,6 +19,9 @@ if (!is_string($sessionCode) || !preg_match('/^[A-F0-9]{12}$/D', $sessionCode)) 
     <form method="post" action="ajax/auth.php">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(portal_csrf_token(), ENT_QUOTES) ?>">
         <input type="hidden" name="mode" value="<?= htmlspecialchars($mode, ENT_QUOTES) ?>">
+        <?php if ($mode === 'admin' && is_string($adminSection)): ?>
+            <input type="hidden" name="section" value="<?= htmlspecialchars($adminSection, ENT_QUOTES) ?>">
+        <?php endif; ?>
         <input type="hidden" name="code" value="<?= htmlspecialchars($sessionCode, ENT_QUOTES) ?>">
         <label for="quiz-username">Identifiant</label>
         <input id="quiz-username" name="username" type="text" autocomplete="username" required autofocus>

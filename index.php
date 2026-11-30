@@ -7,7 +7,7 @@ if (!quiz_installed()) {
 }
 
 $mode = $_GET['mode'] ?? (isset($_GET['code']) ? 'play' : 'home');
-if (!in_array($mode, ['host', 'play', 'screen', 'settings', 'history', 'sessions', 'home', 'login', 'users'], true)) {
+if (!in_array($mode, ['host', 'play', 'screen', 'settings', 'admin', 'history', 'sessions', 'home', 'login', 'users'], true)) {
     http_response_code(404);
     exit;
 }
@@ -23,18 +23,32 @@ $displayName = $quizUser ? trim(($quizUser['first_name'] ?? '') . ' ' . ($quizUs
 $canAnimate = $mode !== 'play' && quiz_can('quizz.animate');
 $canConfigure = $mode !== 'play' && quiz_can('quizz.config.update');
 $canManageQr = $mode !== 'play' && quiz_can('quizz.config.qr');
-if ($mode === 'host' && !$canAnimate && ($canConfigure || $canManageQr) && !isset($_GET['code'])) {
-    header('Location: ?mode=settings');
+$canManageUsers = $mode !== 'play' && quiz_can('quizz.users.manage');
+$canManageExamFiles = $mode !== 'play' && quiz_can('quizz.exams.manage');
+$adminPermissions = [
+    '' => $canConfigure || $canManageQr || $canManageUsers || $canManageExamFiles,
+    'general' => $canConfigure,
+    'qr' => $canManageQr,
+    'exams' => $canManageExamFiles,
+];
+$adminSection = $_GET['section'] ?? '';
+if ($signedIn && ($mode === 'settings' || ($mode === 'host' && !$canAnimate && $adminPermissions[''] && !isset($_GET['code'])))) {
+    header('Location: ?mode=admin');
     exit;
 }
-$canManageUsers = $mode !== 'play' && quiz_can('quizz.users.manage');
-$denied = !$loginRequired && (($mode === 'users' && !$canManageUsers) || ($mode === 'settings' && !$canConfigure && !$canManageQr)
+$denied = !$loginRequired && (($mode === 'users' && !$canManageUsers)
+    || ($mode === 'admin' && (!is_string($adminSection) || empty($adminPermissions[$adminSection])))
     || (in_array($mode, ['host', 'screen', 'history', 'sessions'], true) && !$canAnimate));
 if ($denied) {
     http_response_code(403);
 }
-$publicUrl = !$loginRequired && !$denied && !in_array($mode, ['play', 'home', 'users'], true) ? quiz_public_url() : '';
-$qrConfig = ($mode === 'screen' && !$denied && !$loginRequired) || ($mode === 'settings' && $canManageQr)
+$isAdmin = $mode === 'admin' && !$denied && !$loginRequired;
+$isGeneral = $isAdmin && $adminSection === 'general';
+$isQrSettings = $isAdmin && $adminSection === 'qr';
+$isExams = $isAdmin && $adminSection === 'exams';
+$publicUrl = !$loginRequired && !$denied && (!in_array($mode, ['play', 'home', 'users', 'admin'], true)
+    || $isGeneral || $isQrSettings) ? quiz_public_url() : '';
+$qrConfig = ($mode === 'screen' && !$denied && !$loginRequired) || $isQrSettings
     ? quiz_qr_config(quiz_db()) : ['logo_id' => null, 'logo_size' => 22];
 header('Cache-Control: no-store');
 header('Referrer-Policy: same-origin');
@@ -51,12 +65,19 @@ header('Referrer-Policy: same-origin');
         <link rel="stylesheet" href="config/users.css?v=1">
         <script src="script/users.js?v=1" defer></script>
     <?php endif; ?>
-    <?php if (($mode === 'screen' && !$loginRequired && !$denied) || ($mode === 'settings' && $canManageQr)): ?>
+    <?php if ($isAdmin): ?>
+        <link rel="stylesheet" href="config/admin.css?v=1">
+    <?php endif; ?>
+    <?php if (($mode === 'screen' && !$loginRequired && !$denied) || $isQrSettings): ?>
         <script src="script/vendor/qr-code-styling.js" defer></script>
         <script src="script/qr.js?v=3" defer></script>
     <?php endif; ?>
-    <?php if (!$denied && !$loginRequired && !in_array($mode, ['home', 'users'], true)): ?>
-        <script src="script/<?= $mode === 'settings' ? 'settings.js' : 'quiz.js' ?>?v=19" defer></script>
+    <?php if ($isGeneral || $isQrSettings): ?>
+        <script src="script/settings.js?v=20" defer></script>
+    <?php elseif ($isExams): ?>
+        <script src="script/exams.js?v=1" defer></script>
+    <?php elseif (!$denied && !$loginRequired && !in_array($mode, ['home', 'users', 'admin'], true)): ?>
+        <script src="script/quiz.js?v=19" defer></script>
     <?php endif; ?>
 </head>
 <body data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= htmlspecialchars((string) $qrConfig['logo_id'], ENT_QUOTES) ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>">
@@ -69,8 +90,9 @@ header('Referrer-Policy: same-origin');
 
             <?php endif; ?>
             <?php if ($canAnimate): ?><a href="?mode=history">Historique des séances</a><?php endif; ?>
-            <?php if ($canConfigure || $canManageQr): ?><a href="?mode=settings">Paramètres</a><?php endif; ?>
-            <?php if ($canManageUsers): ?><a href="?mode=users">Utilisateurs</a><?php endif; ?>
+            <?php if ($adminPermissions['']): ?>
+                <a href="?mode=admin"<?= $isAdmin || $mode === 'users' ? ' aria-current="page"' : '' ?>>Administration</a>
+            <?php endif; ?>
             <?php if ($quizUser): ?>
                 <span class="quiz-user"><?= htmlspecialchars($displayName ?: ($quizUser['username'] ?? ''), ENT_QUOTES) ?></span>
                 <form class="quiz-logout" method="post" action="ajax/auth.php">
@@ -96,9 +118,10 @@ header('Referrer-Policy: same-origin');
     <?php elseif ($mode === 'home'): ?>
         <?php require __DIR__ . '/pages/home.php'; ?>
     <?php elseif ($mode === 'users'): ?>
+        <p><a href="?mode=admin">← Administration</a></p>
         <?php require __DIR__ . '/pages/users.php'; ?>
-    <?php elseif ($mode === 'settings'): ?>
-        <?php require __DIR__ . '/pages/settings.php'; ?>
+    <?php elseif ($isAdmin): ?>
+        <?php require __DIR__ . '/pages/admin.php'; ?>
     <?php else: ?>
         <section id="content" aria-label="Quizz"></section>
     <?php endif; ?>

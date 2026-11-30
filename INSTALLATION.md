@@ -16,8 +16,8 @@ Le dossier `Quizz/` est une application PHP utilisable à la racine d’un site 
    Pour une autre instance, choisissez un dossier dédié et définissez `QUIZZ_CONFIG_FILE` sur le chemin complet de son `config.json`. Placez `setup.token` dans le même dossier.
 
 3. Ouvrez Quizz. L’installateur demande le code d’installation, l’hôte et le port MariaDB, le nom de la base, le compte SQL et le premier administrateur. Choisissez une base dédiée vide déjà créée ou demandez sa création. Les identifiants MariaDB correspondent à un compte existant. Le compte d’exécution doit disposer de SELECT, INSERT, UPDATE et DELETE sur la base choisie. Si ses droits ne couvrent pas la création des tables ou de la base, saisissez aussi un compte SQL d’installation qui possède les droits nécessaires. Les identifiants de ce dernier ne sont pas conservés.
-4. Connectez-vous avec le premier compte et ouvrez **Utilisateurs**. Vous pouvez créer les autres comptes, leur attribuer des permissions, changer leurs mots de passe et les désactiver. Une fois l’installation validée, supprimez le fichier `setup.token`. La présence de `config.json` ferme déjà l’installateur.
-5. Si les participants accèdent à Quizz via un autre nom DNS, renseignez l’URL HTTPS de cette instance dans **Paramètres**.
+4. Connectez-vous avec le premier compte et ouvrez **Administration > Utilisateurs**. Vous pouvez créer les autres comptes, leur attribuer des permissions, changer leurs mots de passe et les désactiver. Une fois l’installation validée, supprimez le fichier `setup.token`. La présence de `config.json` ferme déjà l’installateur.
+5. Si les participants accèdent à Quizz via un autre nom DNS, renseignez l’URL HTTPS de cette instance dans **Administration > Adresse publique**.
 
 ## Questionnaires
 
@@ -25,4 +25,8 @@ Un questionnaire public est visible et utilisable par tous les animateurs. Si la
 
 Le moteur de QR code est inclus sous licence MIT. Le fichier `ops/schema.sql` est utilisé par l’installateur.
 
-Pour mettre à jour une instance autonome existante, importez la migration ops/006-public-protege.sql dans la base choisie à l’installation, puis remplacez les fichiers de l’application.
+## Mettre à jour une instance existante
+
+Appliquez les migrations selon les fonctionnalités déjà installées. Importez `ops/006-public-protege.sql` si la protection des questionnaires publics est absente. Importez `ops/007-exam-files.sql` dans la base Quizz avant de déployer la rubrique **Examens blancs SSIAP**.
+
+Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration > Examens blancs SSIAP**. Le dépôt conserve chaque fichier tel quel. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
