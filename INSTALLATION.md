@@ -27,7 +27,7 @@ Le moteur de QR code est inclus sous licence MIT. Le fichier `ops/schema.sql` es
 
 ## Mettre à jour une instance existante
 
-Appliquez les migrations selon les fonctionnalités déjà installées. Importez `ops/006-public-protege.sql` si la protection des questionnaires publics est absente. Importez `ops/007-exam-files.sql` dans la base Quizz avant de déployer la rubrique **Gestion des fichiers d’examen blanc**.
+Appliquez les migrations selon les fonctionnalités déjà installées. Importez `ops/006-public-protege.sql` si la protection des questionnaires publics est absente. Importez `ops/007-exam-files.sql` dans la base Quizz avant de déployer la rubrique **Gestion des fichiers d’examen blanc**. Vous pouvez réexécuter ce script pour corriger le libellé du droit SSIAP. Les attributions existantes sont conservées.
 
 Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration > Examens blancs SSIAP**. Le dépôt conserve chaque fichier tel quel. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
 
