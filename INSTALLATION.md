@@ -39,11 +39,17 @@ Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le ni
 
 ### Essayer et créer une banque `.xlsx`
 
-Téléchargez la [banque d’exemple SSIAP 1](examples/banque-exemple-ssiap-1.xlsx). Elle contient 30 questions de démonstration réparties sur neuf onglets et s’importe sans clé.
+Choisissez le modèle de votre niveau. Chaque classeur est modifiable, contient neuf onglets dans l’ordre du barème et s’importe sans clé.
 
-1. Déposez le classeur dans **Administration > Examens blancs SSIAP** en sélectionnant **SSIAP 1**.
-2. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, puis le niveau **SSIAP 1** et la banque importée. Choisissez jusqu’à 30 questions.
-3. Pour créer votre banque, dupliquez le classeur et conservez les neuf onglets dans l’ordre du barème du niveau choisi. Quizz applique les quotas selon la position des onglets. Ajoutez vos questions en dupliquant un bloc complet dans l’onglet du thème.
+| Niveau | Questions disponibles | Classeur à télécharger |
+| --- | ---: | --- |
+| SSIAP 1 | 30 | [Banque d’exemple SSIAP 1 (.xlsx)](examples/banque-exemple-ssiap-1.xlsx) |
+| SSIAP 2 | 40 | [Banque d’exemple SSIAP 2 (.xlsx)](examples/banque-exemple-ssiap-2.xlsx) |
+| SSIAP 3 | 40 | [Banque d’exemple SSIAP 3 (.xlsx)](examples/banque-exemple-ssiap-3.xlsx) |
+
+1. Déposez le classeur dans **Administration > Examens blancs SSIAP** en sélectionnant son niveau.
+2. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, puis le même niveau et la banque importée. Choisissez jusqu’à 30 questions pour le SSIAP 1 ou 40 pour les SSIAP 2 et 3.
+3. Pour créer votre banque, dupliquez le modèle du niveau souhaité et conservez l’ordre de ses neuf onglets. Quizz applique les quotas selon leur position. Ajoutez vos questions en dupliquant un bloc complet dans l’onglet du thème.
 
 La colonne A contient les libellés attendus par Quizz. La colonne B contient le texte et les valeurs à modifier.
 
@@ -54,7 +60,7 @@ La colonne A contient les libellés attendus par Quizz. La colonne B contient le
 | `Réponse 1`, `Réponse 2`, etc. | Une proposition par ligne, avec au moins deux propositions |
 | `La bonne réponse` | Le numéro de la bonne proposition, par exemple `2`, ou les numéros séparés par des virgules pour une question à choix multiple, par exemple `1, 3` |
 
-Enregistrez votre copie en `.xlsx` et choisissez son niveau au moment du dépôt. Les questions du modèle illustrent le format. Les références utilisées pour les rédiger sont disponibles auprès de l’[INRS](https://www.inrs.fr/risques/incendie-lieu-travail/conditions-survenue.html) et sur [Légifrance pour les ERP](https://www.legifrance.gouv.fr/loda/id/LEGISCTA000020303904/2025-03-28), [les IGH](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819083/) et [les missions des agents SSIAP](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000448223/2026-06-18).
+Enregistrez votre copie en `.xlsx` et choisissez son niveau au moment du dépôt. Les questions du modèle illustrent le format. Les références utilisées pour les rédiger sont disponibles auprès de l’[INRS](https://www.inrs.fr/risques/incendie-lieu-travail/conditions-survenue.html) et sur [Légifrance pour les ERP](https://www.legifrance.gouv.fr/loda/id/LEGISCTA000020303904/2025-03-28), [les IGH](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819083/), [le règlement de sécurité des IGH](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000025167121) et [les référentiels d’emploi SSIAP](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000023141347/).
 
 ### Installer la clé des banques chiffrées
 

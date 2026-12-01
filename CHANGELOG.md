@@ -2,7 +2,7 @@
 
 ## Sur la branche main
 
-- Ajout d’une banque d’exemple SSIAP 1 au format `.xlsx`, avec 30 questions et un guide pour créer ses propres banques.
+- Ajout de trois banques d’exemple au format `.xlsx` et d’un guide pour créer ses propres banques. Le modèle SSIAP 1 contient 30 questions et les modèles SSIAP 2 et 3 en contiennent 40 chacun.
 - La salle animateur affiche en temps réel qui a répondu à la question en cours. Les cases passent du gris au vert à l’enregistrement d’une réponse, quelle que soit sa justesse, et reviennent au gris à chaque nouvelle question. Le compteur reste visible en projection.
 - Gestion des banques SSIAP `.xlsxs` et `.xlsx` dans l’administration et génération de séances d’examen blanc pour les niveaux 1, 2 et 3 selon les barèmes par thème.
 - Correction du libellé de la permission de gestion des fichiers SSIAP pour les installations existantes.

@@ -12,9 +12,15 @@ Quizz est une application web autonome pour animer des questionnaires en direct.
 - Questionnaires publics ou privés, comptes et permissions propres à l’instance.
 - Personnalisation du QR code et de son logo.
 
-## Banque d’exemple SSIAP
+## Banques d’exemple SSIAP
 
-Le [classeur SSIAP 1 non chiffré](examples/banque-exemple-ssiap-1.xlsx) contient 30 questions modifiables. Utilisez-le pour tester une séance ou comme modèle pour créer votre propre banque. [Instructions d’import et format du classeur](INSTALLATION.md#essayer-et-créer-une-banque-xlsx).
+Les trois classeurs sont modifiables et s’importent sans clé.
+
+- [Banque d’exemple SSIAP 1 (.xlsx)](examples/banque-exemple-ssiap-1.xlsx) · 30 questions
+- [Banque d’exemple SSIAP 2 (.xlsx)](examples/banque-exemple-ssiap-2.xlsx) · 40 questions
+- [Banque d’exemple SSIAP 3 (.xlsx)](examples/banque-exemple-ssiap-3.xlsx) · 40 questions
+
+[Instructions d’import et format du classeur](INSTALLATION.md#essayer-et-créer-une-banque-xlsx).
 
 ## Installation
 
