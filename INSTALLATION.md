@@ -33,7 +33,7 @@ Pour activer les séances d’examen blanc sur une instance existante, importez 
 
 ## Examens blancs SSIAP
 
-Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration > Examens blancs SSIAP**. Le dépôt conserve chaque fichier tel quel. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
+Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration → Gestion des banques de questions**. Le dépôt conserve chaque fichier tel quel. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
 
 Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le niveau, la banque et le nombre de questions. Les valeurs par défaut sont de 30 pour le SSIAP 1 et de 40 pour les SSIAP 2 et 3. La banque doit comporter neuf feuilles dans l’ordre du barème SSIAP.
 
@@ -47,7 +47,7 @@ Choisissez le modèle de votre niveau. Chaque classeur est modifiable, contient 
 | SSIAP 2 | 40 | [Banque d’exemple SSIAP 2 (.xlsx)](examples/banque-exemple-ssiap-2.xlsx) |
 | SSIAP 3 | 40 | [Banque d’exemple SSIAP 3 (.xlsx)](examples/banque-exemple-ssiap-3.xlsx) |
 
-1. Déposez le classeur dans **Administration > Examens blancs SSIAP** en sélectionnant son niveau.
+1. Déposez le classeur dans **Administration → Gestion des banques de questions** en sélectionnant son niveau.
 2. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, puis le même niveau et la banque importée. Choisissez jusqu’à 30 questions pour le SSIAP 1 ou 40 pour les SSIAP 2 et 3.
 3. Pour créer votre banque, dupliquez le modèle du niveau souhaité et conservez l’ordre de ses neuf onglets. Quizz applique les quotas selon leur position. Ajoutez vos questions en dupliquant un bloc complet dans l’onglet du thème.
 
@@ -76,6 +76,17 @@ sudo -u www-data test -r /etc/quizz-standalone/ssiap.key
 Si `QUIZZ_CONFIG_FILE` utilise un chemin personnalisé, placez `ssiap.key` dans le même dossier que `config.json`. Ce dossier doit rester hors de la racine web. Conservez une copie privée de la clé pour les réinstallations et transférez-la séparément du code.
 
 Pour vérifier l’installation, créez une séance d’examen blanc à partir d’une banque `.xlsxs` et contrôlez que le niveau et le nombre de questions attendus sont proposés.
+
+## Questions du site
+
+Sur une instance existante, importez [la migration des banques du site](ops/009-site-banks.sql) dans la base dédiée à Quizz avant de déployer les fichiers. L’installateur crée la table automatiquement pour une installation neuve.
+
+1. Avec un compte doté de la permission `quizz.animate`, ouvrez **Administration → Gestion des banques de questions → Questions du site**. Téléchargez la [trame Excel](ops/trame-questions-du-site.xlsx) depuis cette page ou le dépôt.
+2. Enregistrez une copie en `.xlsx` et remplacez les exemples fictifs. Renommez les onglets selon vos thèmes. Conservez un onglet par thème et dupliquez les blocs complets `Question`, `Libellé`, `Réponse 1`, etc. et `La bonne réponse`. Indiquez les numéros des bonnes réponses, séparés par des virgules pour les réponses multiples. Les onglets sans question complète sont ignorés s’ils sont vides.
+3. Déposez le classeur dans **Mes banques** via **Ajouter la banque**. Les banques du site sont privées. Chaque animateur accède aux fichiers qu’il a déposés.
+4. Dans **Espace animateur → Nouvelle séance → Examen blanc**, choisissez **Questions du site**, puis votre fichier. Sélectionnez **Tous les thèmes** ou un thème et indiquez le nombre de questions.
+
+En mode **Tous les thèmes**, Quizz tire une question dans chaque thème, puis complète au hasard parmi les questions restantes, sans doublon dans la séance. Avec 10 thèmes et 40 questions, le tirage commence donc par 10 questions, puis en ajoute 30. En mode **Un seul thème**, seules les questions du thème choisi entrent dans le tirage. Le formulaire indique les limites du nombre de questions et la séance conserve sa propre copie du tirage.
 
 ## Vérifier le suivi des réponses
 

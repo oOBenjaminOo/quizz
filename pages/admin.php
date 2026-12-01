@@ -12,11 +12,11 @@
                 <p>Gérer les comptes et leurs permissions.</p>
             </a>
         <?php endif; ?>
-        <?php if ($canManageExamFiles): ?>
+        <?php if ($canManageExamFiles || $canAnimate): ?>
             <a class="admin-card" href="?mode=admin&amp;section=exams">
                 <span aria-hidden="true">📁</span>
-                <h2>Gestion des fichiers d’examen blanc</h2>
-                <p>Gérer les fichiers d’examens blancs par niveau.</p>
+                <h2>Gestion des banques de questions</h2>
+                <p>Gérer les banques SSIAP et les questions du site.</p>
             </a>
         <?php endif; ?>
         <?php if ($canManageQr): ?>

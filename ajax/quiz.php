@@ -13,7 +13,7 @@ try {
     }
     $input = json_decode(file_get_contents('php://input'), true, 64, JSON_THROW_ON_ERROR);
     $action = $input['action'] ?? '';
-    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'create', 'host', 'screen', 'start', 'delete-session', 'next-question', 'correction'];
+    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'site-bank-themes', 'create', 'host', 'screen', 'start', 'delete-session', 'next-question', 'correction'];
     $permission = match (true) {
         $action === 'save-settings' => 'quizz.config.update',
         in_array($action, $hostActions, true) => 'quizz.animate',
@@ -124,7 +124,16 @@ try {
     if ($action === 'exam-banks') {
         $banks = quiz_query($db, "SELECT id,level,original_name FROM quiz_exam_files
             WHERE format IN ('xlsxs','xlsx') ORDER BY level,created_at DESC,id DESC")->fetchAll();
+        $banks = array_merge($banks, quiz_query($db, "SELECT id,'site' AS level,original_name FROM quiz_site_banks
+            WHERE owner_subject=? ORDER BY created_at DESC,id DESC", [$owner])->fetchAll());
         echo json_encode($banks, JSON_THROW_ON_ERROR);
+        return;
+    }
+    if ($action === 'site-bank-themes') {
+        require_once __DIR__ . '/../lib/site_questions.php';
+        $bank = quiz_site_bank($db, $owner, $input['bank_id'] ?? null);
+        $themes = array_map(fn ($questions) => ['name' => $questions[0]['theme'], 'count' => count($questions)], $bank['questions']);
+        echo json_encode($themes, JSON_THROW_ON_ERROR);
         return;
     }
     if ($action === 'create') {
@@ -134,7 +143,8 @@ try {
         if (!in_array($type, ['custom', 'exam'], true)) {
             throw new DomainException('Choisissez un type de séance valide.');
         }
-        $exam = $type === 'exam';
+        $site = $type === 'exam' && ($input['exam_level'] ?? null) === 'site';
+        $exam = $type === 'exam' && !$site;
         $names = array_values(array_filter(array_map('trim', preg_split('/\R/u', $input['names'] ?? '')), 'strlen'));
         if (!$names) {
             throw new DomainException('Ajoutez des participants.');
@@ -145,7 +155,23 @@ try {
         if ($seconds === false) {
             throw new DomainException($exam ? 'Choisissez une durée de 30 à 60 secondes.' : 'Choisissez une durée de 1 à 3 600 secondes.');
         }
-        if ($exam) {
+        if ($site) {
+            require_once __DIR__ . '/../lib/site_questions.php';
+            $bank = quiz_site_bank($db, $owner, $input['bank_id'] ?? null);
+            $count = filter_var($input['question_count'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10000]]);
+            $theme = $input['theme'] ?? null;
+            if ($theme !== null) {
+                $theme = filter_var($theme, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+            }
+            if ($count === false || $theme === false) {
+                throw new DomainException('Choisissez un thème et un nombre de questions valide.');
+            }
+            $questionnaire = [
+                'id' => null,
+                'title' => mb_substr('Questions du site · ' . pathinfo($bank['original_name'], PATHINFO_FILENAME), 0, 200),
+                'questions' => json_encode(quiz_site_draw($bank['questions'], $theme, $count), JSON_THROW_ON_ERROR),
+            ];
+        } elseif ($exam) {
             require_once __DIR__ . '/../lib/ssiap.php';
             $bankId = filter_var($input['bank_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $count = filter_var($input['question_count'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10000]]);

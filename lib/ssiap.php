@@ -56,16 +56,19 @@ function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme
         }
     };
 
-    foreach ($sheet->children()->sheetData->row as $row) {
+    $namespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    $sheetData = $sheet->children($namespace)->sheetData;
+    foreach ($sheetData->children($namespace)->row as $row) {
         $values = ['A' => '', 'B' => ''];
-        foreach ($row->c as $cell) {
-            if (!preg_match('/^([AB])[0-9]+$/D', (string) $cell['r'], $match)) {
+        foreach ($row->children($namespace)->c as $cell) {
+            if (!preg_match('/^([AB])[0-9]+$/D', (string) $cell->attributes()['r'], $match)) {
                 continue;
             }
-            $values[$match[1]] = trim(match ((string) $cell['t']) {
-                's' => $strings[(int) $cell->v] ?? '',
-                'inlineStr' => quiz_ssiap_cell_text($cell->is),
-                default => (string) $cell->v,
+            $value = $cell->children($namespace);
+            $values[$match[1]] = trim(match ((string) $cell->attributes()['t']) {
+                's' => $strings[(int) $value->v] ?? '',
+                'inlineStr' => quiz_ssiap_cell_text($value->is),
+                default => (string) $value->v,
             });
         }
         $label = mb_strtolower($values['A']);
@@ -90,7 +93,7 @@ function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme
     return $questions;
 }
 
-function quiz_ssiap_bank(string $file, int $level): array
+function quiz_ssiap_bank(string $file, ?int $level): array
 {
     if (!class_exists(ZipArchive::class) || !function_exists('simplexml_load_string')) {
         throw new DomainException('Activez les extensions PHP zip et SimpleXML pour lire les banques SSIAP.');
@@ -100,7 +103,7 @@ function quiz_ssiap_bank(string $file, int $level): array
         throw new DomainException('La banque SSIAP doit être un classeur .xlsx lisible.');
     }
     try {
-        if ($archive->locateName('docProps/custom.xml') !== false) {
+        if ($level !== null && $archive->locateName('docProps/custom.xml') !== false) {
             $metadata = quiz_ssiap_xml($archive, 'docProps/custom.xml');
             foreach ($metadata->xpath('/*/*[local-name()="property"][@name="NUM_EXAMEN"]/*') ?: [] as $exam) {
                 if ((int) $exam !== $level) {
@@ -109,8 +112,13 @@ function quiz_ssiap_bank(string $file, int $level): array
             }
         }
         $book = quiz_ssiap_xml($archive, 'xl/workbook.xml');
-        $sheets = $book->children()->sheets->sheet;
-        if (count($sheets) !== 9) {
+        $sheetNamespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+        $sheets = $book->children($sheetNamespace)->sheets->sheet;
+        $sheetCount = is_countable($sheets) ? count($sheets) : 0;
+        if ($level === null && ($sheetCount < 1 || $sheetCount > 50)) {
+            throw new DomainException('Utilisez de 1 à 50 onglets thématiques.');
+        }
+        if ($level !== null && $sheetCount !== 9) {
             throw new DomainException('La banque SSIAP doit contenir neuf feuilles thématiques, dans l’ordre du barème.');
         }
         $relations = [];
@@ -119,7 +127,7 @@ function quiz_ssiap_bank(string $file, int $level): array
         }
         $strings = [];
         if ($archive->locateName('xl/sharedStrings.xml') !== false) {
-            foreach (quiz_ssiap_xml($archive, 'xl/sharedStrings.xml')->children()->si as $text) {
+            foreach (quiz_ssiap_xml($archive, 'xl/sharedStrings.xml')->children($sheetNamespace)->si as $text) {
                 $strings[] = quiz_ssiap_cell_text($text);
             }
         }
@@ -130,7 +138,7 @@ function quiz_ssiap_bank(string $file, int $level): array
             if (!preg_match('~^(?:/xl/)?(worksheets/[^/]+\.xml)$~D', $target, $match)) {
                 throw new DomainException('Une feuille thématique est introuvable.');
             }
-            $themes[] = quiz_ssiap_sheet(quiz_ssiap_xml($archive, 'xl/' . $match[1]), $strings, (string) $sheet['name']);
+            $themes[] = quiz_ssiap_sheet(quiz_ssiap_xml($archive, 'xl/' . $match[1]), $strings, (string) $sheet->attributes()['name']);
         }
         return $themes;
     } finally {

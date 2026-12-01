@@ -22,6 +22,10 @@ Les trois classeurs sont modifiables et s’importent sans clé.
 
 [Instructions d’import et format du classeur](INSTALLATION.md#essayer-et-créer-une-banque-xlsx).
 
+## Questions du site
+
+Les animateurs peuvent importer leurs propres banques Excel par thème, puis créer une séance avec tous les thèmes ou un seul. [Télécharger la trame](ops/trame-questions-du-site.xlsx) · [Voir le guide](INSTALLATION.md#questions-du-site).
+
 ## Installation
 
 Prérequis : PHP 8.1 ou supérieur avec PDO MySQL et mbstring, GD pour l’import des logos, MariaDB et un site servi en HTTPS. Le moteur de QR code est inclus. Pour les examens blancs SSIAP, consultez aussi [les prérequis et la configuration de la clé](INSTALLATION.md#examens-blancs-ssiap).

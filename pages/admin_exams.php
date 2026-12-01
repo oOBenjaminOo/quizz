@@ -3,12 +3,13 @@ if (empty($isExams)) {
     http_response_code(403);
     exit;
 }
-$examFiles = quiz_query(quiz_db(), 'SELECT id,level,original_name FROM quiz_exam_files
-    ORDER BY level,created_at DESC,id DESC')->fetchAll();
+$examFiles = $canManageExamFiles ? quiz_query(quiz_db(), 'SELECT id,level,original_name FROM quiz_exam_files
+    ORDER BY level,created_at DESC,id DESC')->fetchAll() : [];
 $examNotice = $_SESSION['quiz_exam_notice'] ?? null;
 unset($_SESSION['quiz_exam_notice']);
 $examCsrf = htmlspecialchars(portal_csrf_token(), ENT_QUOTES);
 ?>
+<?php if ($canManageExamFiles): ?>
 <section aria-labelledby="exam-title">
     <h1 id="exam-title">Gestion des fichiers d’examen blanc</h1>
     <?php if ($examNotice): ?>
@@ -55,3 +56,7 @@ $examCsrf = htmlspecialchars(portal_csrf_token(), ENT_QUOTES);
         </ul>
     <?php endif; ?>
 </section>
+<?php endif; ?>
+<?php if ($canAnimate): ?>
+    <?php require __DIR__ . '/site_banks.php'; ?>
+<?php endif; ?>

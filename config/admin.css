@@ -49,3 +49,10 @@
     .exam-upload { grid-template-columns: 1fr; }
     .exam-upload button { justify-self: start; }
 }
+
+.site-banks { margin-top: 2rem; }
+.site-bank-upload { grid-template-columns: minmax(0, 1fr) auto; }
+
+@media (max-width: 42rem) {
+    .site-bank-upload { grid-template-columns: 1fr; }
+}

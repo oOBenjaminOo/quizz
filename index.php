@@ -26,10 +26,10 @@ $canManageQr = $mode !== 'play' && quiz_can('quizz.config.qr');
 $canManageUsers = $mode !== 'play' && quiz_can('quizz.users.manage');
 $canManageExamFiles = $mode !== 'play' && quiz_can('quizz.exams.manage');
 $adminPermissions = [
-    '' => $canConfigure || $canManageQr || $canManageUsers || $canManageExamFiles,
+    '' => $canConfigure || $canManageQr || $canManageUsers || $canManageExamFiles || $canAnimate,
     'general' => $canConfigure,
     'qr' => $canManageQr,
-    'exams' => $canManageExamFiles,
+    'exams' => $canManageExamFiles || $canAnimate,
 ];
 $adminSection = $_GET['section'] ?? '';
 if ($signedIn && ($mode === 'settings' || ($mode === 'host' && !$canAnimate && $adminPermissions[''] && !isset($_GET['code'])))) {
@@ -66,7 +66,7 @@ header('Referrer-Policy: same-origin');
         <script src="script/users.js?v=1" defer></script>
     <?php endif; ?>
     <?php if ($isAdmin): ?>
-        <link rel="stylesheet" href="config/admin.css?v=1">
+        <link rel="stylesheet" href="config/admin.css?v=2">
     <?php endif; ?>
     <?php if (($mode === 'screen' && !$loginRequired && !$denied) || $isQrSettings): ?>
         <script src="script/vendor/qr-code-styling.js" defer></script>
@@ -77,7 +77,7 @@ header('Referrer-Policy: same-origin');
     <?php elseif ($isExams): ?>
         <script src="script/exams.js?v=1" defer></script>
     <?php elseif (!$denied && !$loginRequired && !in_array($mode, ['home', 'users', 'admin'], true)): ?>
-        <script src="script/quiz.js?v=22" defer></script>
+        <script src="script/quiz.js?v=23" defer></script>
     <?php endif; ?>
 </head>
 <body data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= htmlspecialchars((string) $qrConfig['logo_id'], ENT_QUOTES) ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>">

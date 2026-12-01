@@ -296,21 +296,69 @@ function openSessionDialog(questionnaires) {
     const level = element('select', '', { required: true });
     level.append(element('option', 'Choisir un niveau', { value: '' }));
     const bank = element('select', '', { required: true });
+    const theme = element('select', '', { disabled: true });
+    const themeField = field('Thèmes du site', theme);
+    themeField.hidden = true;
     const defaults = { 1: 30, 2: 40, 3: 40 };
     const count = element('input', '', { type: 'number', min: 1, max: 10000, required: true });
-    const bankStatus = element('p', 'Chargement des banques SSIAP…', { role: 'status' });
+    const available = element('p', '', { role: 'status', hidden: true });
+    const bankStatus = element('p', 'Chargement des banques…', { role: 'status' });
+    const manageBanks = element('a', 'Gérer mes banques et télécharger la trame', { href: '?mode=admin&section=exams#site-banks' });
     const examFields = element('fieldset', '', { className: 'session-exam-fields', hidden: true, disabled: true });
-    examFields.append(element('legend', 'Examen blanc SSIAP'), bankStatus, field('Niveau SSIAP', level),
-        field('Fichier de questions', bank), field('Nombre de questions', count));
+    examFields.append(element('legend', 'Banque de questions'), bankStatus, field('Niveau ou banque du site', level),
+        field('Fichier de questions', bank), themeField, field('Nombre de questions', count), available, manageBanks);
     let banks = [];
+    let themes = [];
+    let themeRequest = 0;
     let loadingBanks = false;
     let banksLoaded = false;
+
+    function updateCount() {
+        const all = theme.value === '';
+        const min = all ? themes.length : 1;
+        const max = all ? themes.reduce((sum, item) => sum + item.count, 0) : themes[Number(theme.value)].count;
+        count.min = min;
+        count.max = max;
+        count.value = Math.max(min, Math.min(40, max));
+        available.textContent = min === max ? max + ' questions à tirer.' : 'De ' + min + ' à ' + max + ' questions.';
+        available.hidden = false;
+    }
+
+    async function updateBank() {
+        const request = ++themeRequest;
+        const site = level.value === 'site';
+        themeField.hidden = !site;
+        theme.disabled = true;
+        themes = [];
+        theme.replaceChildren();
+        count.min = 1;
+        count.max = 10000;
+        count.value = defaults[level.value] ?? '';
+        available.hidden = !site;
+        count.disabled = site;
+        if (!site) return;
+        available.textContent = bank.value ? 'Chargement des thèmes…' : 'Ajoutez une banque de questions du site pour continuer.';
+        if (!bank.value) return;
+        try {
+            const result = await api('site-bank-themes', { bank_id: bank.value });
+            if (request !== themeRequest) return;
+            themes = result;
+            theme.append(element('option', 'Tous les thèmes', { value: '' }),
+                ...themes.map((item, index) => element('option', item.name + ' (' + item.count + ')', { value: index })));
+            theme.disabled = false;
+            count.disabled = false;
+            updateCount();
+        } catch (failure) {
+            if (request === themeRequest) available.textContent = failure.message;
+        }
+    }
 
     function updateLevel() {
         const matchingBanks = banks.filter(item => String(item.level) === level.value);
         bank.replaceChildren(...matchingBanks.map(item =>
             element('option', item.original_name, { value: item.id })));
-        count.value = defaults[level.value] ?? '';
+        updateBank();
+        updateSeconds();
     }
 
     async function loadBanks() {
@@ -318,12 +366,12 @@ function openSessionDialog(questionnaires) {
         loadingBanks = true;
         try {
             banks = await api('exam-banks');
-            const levels = [...new Set(banks.map(item => String(item.level)))];
+            const levels = [...new Set(banks.filter(item => item.level !== 'site').map(item => String(item.level)))];
             levels.forEach(value => level.append(element('option', 'SSIAP ' + value, { value })));
-            bankStatus.textContent = levels.length ? '' : 'Aucune banque SSIAP disponible. Ajoutez-en une dans Administration.';
-            bankStatus.hidden = levels.length > 0;
-            if (levels.length === 1) {
-                level.value = levels[0];
+            level.append(element('option', 'Questions du site', { value: 'site' }));
+            bankStatus.hidden = true;
+            if (levels.length === 1 || levels.length === 0) {
+                level.value = levels[0] ?? 'site';
                 updateLevel();
             }
             banksLoaded = true;
@@ -335,19 +383,28 @@ function openSessionDialog(questionnaires) {
     }
 
     const seconds = element('input', '', { type: 'number', value: '60', min: 1, max: 3600, required: true });
+    function updateSeconds() {
+        const ssiap = type.value === 'exam' && level.value !== 'site';
+        seconds.min = ssiap ? 30 : 1;
+        seconds.max = ssiap ? 60 : 3600;
+        if (ssiap) seconds.value = Math.min(60, Math.max(30, Number(seconds.value) || 60));
+    }
+
     function updateType() {
         const exam = type.value === 'exam';
         questionnaireField.hidden = exam;
         selection.disabled = exam;
         examFields.hidden = !exam;
         examFields.disabled = !exam;
-        seconds.min = exam ? 30 : 1;
-        seconds.max = exam ? 60 : 3600;
-        seconds.value = exam ? Math.min(60, Math.max(30, Number(seconds.value) || 60)) : seconds.value;
+        updateSeconds();
         if (exam) loadBanks();
     }
     type.addEventListener('change', updateType);
     level.addEventListener('change', updateLevel);
+    bank.addEventListener('change', () => {
+        if (level.value === 'site') updateBank();
+    });
+    theme.addEventListener('change', updateCount);
 
     const participants = element('fieldset', '', { className: 'participant-fields' });
     const rows = element('div', '', { className: 'participant-rows' });
@@ -389,7 +446,9 @@ function openSessionDialog(questionnaires) {
         const names = [...rows.querySelectorAll('input')].map(input => input.value.trim());
         if (names.some(name => !name)) throw new Error('Renseignez le prénom de chaque participant.');
         const exam = type.value === 'exam';
-        const source = exam ? { bank_id: bank.value, question_count: Number(count.value) } : { id: selection.value };
+        if (exam && level.value === 'site' && count.disabled) throw new Error('Choisissez une banque dont les thèmes sont disponibles.');
+        const source = exam ? { bank_id: bank.value, exam_level: level.value, question_count: Number(count.value) } : { id: selection.value };
+        if (exam && level.value === 'site') source.theme = theme.value === '' ? null : Number(theme.value);
         const session = await api('create', { ...source, session_type: type.value, names: names.join('\n'),
             question_seconds: Number(seconds.value) });
         title.textContent = 'Codes participants';
