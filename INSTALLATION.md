@@ -96,6 +96,8 @@ Dans **Historique des séances**, un animateur voit ses séances. Avec la permis
 
 Pour afficher les noms des animateurs sur une instance existante, importez [la migration 011](ops/011-history-replay.sql) après la migration 010. Elle mémorise le nom associé aux séances existantes lorsqu’un compte peut être retrouvé. Les nouvelles séances enregistrent le nom de leur animateur à leur création.
 
+Importez ensuite [la migration 012](ops/012-history-permissions.sql) pour ajouter **Supprimer les séances des autres animateurs** au catalogue des permissions. Dans **Administration → Utilisateurs**, cochez cette permission et **Voir l’historique de toutes les séances**. Le bouton **Supprimer** apparaît alors sur les séances terminées des autres animateurs. La migration ajoute la permission au catalogue sans l’attribuer aux comptes existants.
+
 Depuis la salle animateur, **Ouvrir la projection** affiche une vue en pleine largeur avec des cartes qui s’adaptent à la longueur des noms. **Mettre en pause** fige le chronomètre et suspend la validation des réponses. **Reprendre** relance la même question avec le temps restant. Après la séance, **Correction précédente** reste à gauche et **Correction suivante** à droite.
 
 ## Vérifier le suivi des réponses

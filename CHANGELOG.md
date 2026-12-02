@@ -2,6 +2,9 @@
 
 ## Sur la branche main
 
+- Historique paginé côté serveur à 10 séances par défaut, avec des options à 25 et 50.
+- Ajout de la [migration 012](ops/012-history-permissions.sql) et de la permission de supprimer les séances terminées des autres animateurs. L’attribution et la suppression exigent la permission d’historique global.
+
 - Affichage de l’animateur dans l’historique et relecture des séances terminées question par question, avec projection synchronisée dans le même navigateur.
 - Ajout de la [migration 011](ops/011-history-replay.sql) pour mémoriser le nom de l’animateur.
 

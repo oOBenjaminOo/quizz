@@ -48,7 +48,10 @@ Prérequis : PHP 8.1 ou supérieur avec PDO MySQL et mbstring, GD pour l’impor
 | `quizz.config.qr` | Gérer les logos et la présentation du QR code |
 | `quizz.exams.manage` | Gérer les fichiers d’examens blancs SSIAP |
 | `quizz.exams.toggle` | Activer ou désactiver les banques de questions accessibles |
-| `quizz.history.view_all` | Voir toutes les séances et consulter les notes des séances terminées |
+| `quizz.history.view_all` | Voir toutes les séances et consulter la correction des séances terminées |
+| `quizz.history.delete_all` | Supprimer les séances terminées des autres animateurs, avec la permission d’historique global |
+
+L’historique affiche 10 séances par page par défaut. Le menu permet de passer à 25 ou 50 séances par page.
 
 Un gestionnaire peut modifier son nom affiché et son mot de passe. Ses propres permissions et le statut de son compte sont protégés. La suppression d’un autre compte transfère ses questionnaires et ses séances au gestionnaire qui confirme l’action.
 

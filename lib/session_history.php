@@ -1,18 +1,29 @@
 <?php
 declare(strict_types=1);
 
-function quiz_history_sessions(PDO $db, string $owner, bool $viewAll, bool $animate): array
+function quiz_history_sessions(
+    PDO $db, string $owner, bool $viewAll, bool $animate, bool $deleteOthers, int $page, int $pageSize
+): array
 {
+    $where = $viewAll ? '' : ' WHERE owner_subject=?';
+    $parameters = $viewAll ? [] : [$owner];
+    $total = (int) quiz_query($db, 'SELECT COUNT(*) FROM sessions' . $where, $parameters)->fetchColumn();
+    $pages = max(1, (int) ceil($total / $pageSize));
+    $page = min($page, $pages);
+    $offset = ($page - 1) * $pageSize;
     $sessions = quiz_query($db, 'SELECT public_code,title,status,created_at,owner_subject,host_name FROM sessions'
-        . ($viewAll ? '' : ' WHERE owner_subject=?') . ' ORDER BY id DESC', $viewAll ? [] : [$owner])->fetchAll();
+        . $where . " ORDER BY id DESC LIMIT $pageSize OFFSET $offset", $parameters)->fetchAll();
     foreach ($sessions as &$session) {
-        $session['can_manage'] = $animate && $session['owner_subject'] === $owner;
+        $own = $session['owner_subject'] === $owner;
+        $session['can_manage'] = $animate && $own;
+        $session['can_delete'] = $session['can_manage']
+            || ($viewAll && $deleteOthers && !$own && $session['status'] === 'finished');
         unset($session['owner_subject']);
         if (!$session['can_manage'] && $session['status'] !== 'finished') {
             unset($session['public_code']);
         }
     }
-    return $sessions;
+    return ['sessions' => $sessions, 'page' => $page, 'pages' => $pages, 'total' => $total];
 }
 
 function quiz_history_result(PDO $db, string $code, string $owner, bool $viewAll, ?int $number = null): array

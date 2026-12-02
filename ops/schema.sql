@@ -150,4 +150,5 @@ CREATE TABLE IF NOT EXISTS quiz_site_banks (
 
 INSERT IGNORE INTO permissions (slug,label) VALUES
     ('quizz.exams.toggle','Activer ou désactiver les banques de questions'),
-    ('quizz.history.view_all','Voir l’historique de toutes les séances');
+    ('quizz.history.view_all','Voir l’historique de toutes les séances'),
+    ('quizz.history.delete_all','Supprimer les séances des autres animateurs');

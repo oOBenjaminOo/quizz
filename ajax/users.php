@@ -79,6 +79,9 @@ try {
     }
 
     if ($action !== 'delete' && $target !== $actor) {
+        if (isset($grants['quizz.history.delete_all']) && !isset($grants['quizz.history.view_all'])) {
+            throw new DomainException('Impossible d’autoriser la suppression des séances des autres animateurs. Il manque la permission « Voir l’historique de toutes les séances ».');
+        }
         quiz_query($db, 'DELETE FROM user_permissions WHERE user_id=?', [$target]);
         foreach ($grants as $permission) {
             quiz_query($db, 'INSERT INTO user_permissions (user_id,permission_id) VALUES (?,?)', [$target, $permission]);

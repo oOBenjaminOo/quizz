@@ -27,8 +27,10 @@ try {
         throw new DomainException('Reconnectez-vous à Quizz.');
     }
     $viewAllHistory = $history && quiz_can('quizz.history.view_all');
+    $deleteOthers = ($action === 'delete-session' || $action === 'history-list')
+        && quiz_can('quizz.history.view_all') && quiz_can('quizz.history.delete_all');
     $hasPermission = $permission !== null && quiz_can($permission);
-    if ($permission !== null && !$hasPermission && !$viewAllHistory) {
+    if ($permission !== null && !$hasPermission && !$viewAllHistory && !$deleteOthers) {
         http_response_code(403);
         throw new DomainException('Votre compte ne dispose pas de la permission requise.');
     }
@@ -42,7 +44,15 @@ try {
     if ($history) {
         require __DIR__ . '/../lib/session_history.php';
         if ($action === 'history-list') {
-            echo json_encode(quiz_history_sessions($db, $owner, $viewAllHistory, $hasPermission), JSON_THROW_ON_ERROR);
+            $page = $input['page'] ?? 1;
+            $pageSize = $input['page_size'] ?? 10;
+            if (!is_int($page) || $page < 1 || !in_array($pageSize, [10, 25, 50], true)) {
+                throw new DomainException('Pagination invalide.');
+            }
+            $db->beginTransaction();
+            $result = quiz_history_sessions($db, $owner, $viewAllHistory, $hasPermission, $deleteOthers, $page, $pageSize);
+            $db->commit();
+            echo json_encode($result, JSON_THROW_ON_ERROR);
         } else {
             $code = $input['code'] ?? null;
             if (!is_string($code) || !preg_match('/^[A-F0-9]{12}$/D', $code)) {
@@ -243,7 +253,11 @@ try {
     }
     $db->beginTransaction();
     $session = quiz_query($db, 'SELECT * FROM sessions WHERE public_code=? FOR UPDATE', [$code])->fetch();
-    if (!$session || ($owner !== null && $session['owner_subject'] !== $owner)) {
+    $own = $session && $session['owner_subject'] === $owner;
+    $allowed = $action === 'delete-session'
+        ? ($own && $hasPermission) || ($session && !$own && $deleteOthers && $session['status'] === 'finished')
+        : $owner === null || $own;
+    if (!$session || !$allowed) {
         http_response_code(404);
         throw new DomainException('Séance introuvable.');
     }

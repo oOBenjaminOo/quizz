@@ -17,6 +17,7 @@ let handsetDraft = new Set();
 let commandVersion = 0;
 let commandPending = false;
 let busy = false;
+let historyRequest = 0;
 
 function element(tag, text = '', attributes = {}) {
     const node = document.createElement(tag);
@@ -84,10 +85,22 @@ function sessionScore(points, total) {
     return (Math.round(2000 * points / total) / 100).toLocaleString('fr-FR') + ' / 20';
 }
 
-async function showHistory() {
+async function showHistory(page = 1, pageSize = 10) {
+    const request = ++historyRequest;
     try {
-        const sessions = await api('history-list');
+        const { sessions, page: currentPage, pages, total } = await api('history-list', { page, page_size: pageSize });
+        if (request !== historyRequest) return;
+        announce();
         content.replaceChildren(element('h1', 'Historique des séances'));
+        const toolbar = element('div', '', { className: 'history-toolbar' });
+        const sizes = element('select');
+        for (const size of [10, 25, 50]) {
+            sizes.append(element('option', String(size), { value: size, selected: size === pageSize }));
+        }
+        sizes.onchange = () => showHistory(1, Number(sizes.value));
+        toolbar.append(element('span', total + (total > 1 ? ' séances' : ' séance')),
+            field('Séances par page', sizes));
+        content.append(toolbar);
         if (!sessions.length) {
             content.append(element('p', 'Aucune séance enregistrée.'));
             return;
@@ -103,13 +116,13 @@ async function showHistory() {
             summary.append(title, element('small', 'Animateur : ' + (session.host_name || 'inconnu')));
             row.append(summary, sessionDate(session.created_at),
                 element('span', sessionLabels[session.status], { className: 'status' }));
-            if (session.can_manage) {
+            if (session.can_delete) {
                 const remove = button('Supprimer', async () => {
-                    if (!confirm('Supprimer définitivement cette séance et ses réponses ? Le questionnaire restera disponible.')) return;
+                    if (!confirm('Supprimer définitivement « ' + session.title + ' » et ses réponses ? Le questionnaire restera disponible.')) return;
                     remove.disabled = true;
                     try {
                         await api('delete-session', { code: session.public_code });
-                        await showHistory();
+                        await showHistory(currentPage, pageSize);
                     } catch (error) {
                         announce(error.message);
                         remove.disabled = false;
@@ -121,8 +134,18 @@ async function showHistory() {
             list.append(row);
         }
         content.append(list);
+        if (pages > 1) {
+            const navigation = element('nav', '', { className: 'history-pagination' });
+            navigation.setAttribute('aria-label', 'Pages de l’historique');
+            const previous = button('← Précédente', () => showHistory(currentPage - 1, pageSize));
+            const next = button('Suivante →', () => showHistory(currentPage + 1, pageSize));
+            previous.disabled = currentPage <= 1;
+            next.disabled = currentPage >= pages;
+            navigation.append(previous, element('span', 'Page ' + currentPage + ' sur ' + pages), next);
+            content.append(navigation);
+        }
     } catch (error) {
-        announce(error.message);
+        if (request === historyRequest) announce(error.message);
     }
 }
 
