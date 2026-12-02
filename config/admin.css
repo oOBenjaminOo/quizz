@@ -56,3 +56,17 @@
 @media (max-width: 42rem) {
     .site-bank-upload { grid-template-columns: 1fr; }
 }
+
+.exam-files .bank-download {
+    margin: 0;
+    color: #cffafe;
+    background: #164650;
+    border-color: #67e8f9;
+}
+.exam-files .bank-download:hover { background: #205a65; }
+.exam-files .bank-toggle {
+    color: #ffedd5;
+    background: #673514;
+    border-color: #fdba74;
+}
+.exam-files .bank-toggle:hover { background: #81441a; }

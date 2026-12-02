@@ -1,5 +1,5 @@
 <?php
-$siteBanks = quiz_query(quiz_db(), 'SELECT id,original_name FROM quiz_site_banks WHERE owner_subject=?
+$siteBanks = quiz_query(quiz_db(), 'SELECT id,original_name,active FROM quiz_site_banks WHERE owner_subject=?
     ORDER BY created_at DESC,id DESC', [quiz_host()])->fetchAll();
 $siteNotice = $_SESSION['quiz_site_bank_notice'] ?? null;
 unset($_SESSION['quiz_site_bank_notice']);
@@ -29,8 +29,14 @@ unset($_SESSION['quiz_site_bank_notice']);
             <?php foreach ($siteBanks as $bank): ?>
                 <?php $name = htmlspecialchars($bank['original_name'], ENT_QUOTES); ?>
                 <li>
-                    <div class="exam-file-label"><?= $name ?></div>
-                    <a href="ajax/site_banks.php?id=<?= (int) $bank['id'] ?>" aria-label="Télécharger <?= $name ?>">Télécharger</a>
+                    <div class="exam-file-label">
+                        <?= $name ?>
+                        <small><?= (int) $bank['active'] ? 'Active' : 'Désactivée' ?></small>
+                    </div>
+                    <?php if ($canToggleBanks): ?>
+                        <?php $toggleBank = $bank; $toggleEndpoint = 'ajax/site_banks.php'; require __DIR__ . '/bank_toggle.php'; ?>
+                    <?php endif; ?>
+                    <a class="primary bank-download" href="ajax/site_banks.php?id=<?= (int) $bank['id'] ?>" aria-label="Télécharger <?= $name ?>">Télécharger</a>
                     <form method="post" action="ajax/site_banks.php" data-exam-delete>
                         <input type="hidden" name="csrf_token" value="<?= $examCsrf ?>">
                         <input type="hidden" name="id" value="<?= (int) $bank['id'] ?>">

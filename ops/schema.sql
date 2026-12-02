@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS sessions (
  status ENUM('waiting','running','finished') NOT NULL DEFAULT 'waiting',
  question_number INT UNSIGNED NOT NULL DEFAULT 0,
  question_deadline DATETIME(6) NULL,
+ paused_remaining_us BIGINT UNSIGNED NULL,
  advance_reason ENUM('all_answered','timeout') NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  finished_at DATETIME(6) NULL,
@@ -124,6 +125,7 @@ CREATE TABLE IF NOT EXISTS quiz_exam_files (
     level TINYINT UNSIGNED NOT NULL,
     original_name VARCHAR(255) NOT NULL,
     format ENUM('xlsx','xlsxs') NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
     contents MEDIUMBLOB NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX (level, created_at, id)
@@ -138,6 +140,11 @@ CREATE TABLE IF NOT EXISTS quiz_site_banks (
     original_name VARCHAR(255) NOT NULL,
     contents MEDIUMBLOB NOT NULL,
     questions JSON NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX (owner_subject, created_at, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO permissions (slug,label) VALUES
+    ('quizz.exams.toggle','Activer ou désactiver les banques de questions'),
+    ('quizz.history.view_all','Voir l’historique de toutes les séances');

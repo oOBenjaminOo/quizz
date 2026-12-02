@@ -2,6 +2,13 @@
 
 ## Sur la branche main
 
+- Ajout de la permission `quizz.history.view_all` pour voir toutes les séances et consulter les notes des séances terminées en lecture seule.
+- Projection en pleine largeur avec cartes adaptatives dans la salle d’attente et pendant la correction.
+- Navigation de correction à position fixe et pause avec reprise du temps restant.
+- Activation et désactivation des banques avec la permission `quizz.exams.toggle`. Les banques désactivées disparaissent des nouvelles séances.
+- Nouveau style des boutons de gestion des banques et sélection de plusieurs thèmes du site par tirage.
+- Ajout de la [migration 010](ops/010-projection-pause-history.sql) pour les installations existantes.
+
 - Ajout de **Questions du site** avec une trame Excel et des banques privées par animateur.
 - Tirage dans un thème choisi ou dans toute la banque avec au moins une question par thème et sans doublon dans la séance.
 - Ajout de la [migration des banques du site](ops/009-site-banks.sql) pour les installations existantes.

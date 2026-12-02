@@ -110,6 +110,23 @@ function quiz_count(PDO $db, int $id, int $number): array
         [$id, $id, $number])->fetch();
 }
 
+function quiz_session_results(PDO $db, int $sessionId): array
+{
+    return quiz_query($db, 'SELECT p.display_name, COALESCE(SUM(a.is_correct),0) AS points
+        FROM participants p LEFT JOIN answers a ON a.session_id=p.session_id AND a.participant_id=p.id
+        WHERE p.session_id=? AND p.joined_at IS NOT NULL GROUP BY p.id,p.display_name ORDER BY p.id', [$sessionId])->fetchAll();
+}
+
+function quiz_remaining(array $session): float
+{
+    if ($session['paused_remaining_us'] !== null) {
+        return (int) $session['paused_remaining_us'] / 1_000_000;
+    }
+    return $session['question_deadline']
+        ? (float) (new DateTimeImmutable($session['question_deadline']))->format('U.u') - microtime(true)
+        : 0;
+}
+
 function quiz_advance(PDO $db, array $session, array $questions, ?float $overdueSeconds = null): void
 {
     $duration = (int) $session['question_seconds'];

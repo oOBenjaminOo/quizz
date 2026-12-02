@@ -12,7 +12,7 @@
                 <p>Gérer les comptes et leurs permissions.</p>
             </a>
         <?php endif; ?>
-        <?php if ($canManageExamFiles || $canAnimate): ?>
+        <?php if ($canManageExamFiles || $canToggleBanks || $canAnimate): ?>
             <a class="admin-card" href="?mode=admin&amp;section=exams">
                 <span aria-hidden="true">📁</span>
                 <h2>Gestion des banques de questions</h2>

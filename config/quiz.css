@@ -231,3 +231,89 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .question-editor-card { margin: .6rem 0; overflow-wrap: anywhere; }
 .question-editor-card summary { cursor: pointer; font-weight: 700; }
 .question-editor-fields { padding-top: .25rem; }
+
+.theme-picker[hidden], .session-exam-fields > label[hidden] { display: none; }
+.theme-picker-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .55rem; }
+.theme-picker-row label, .theme-picker-row button { margin: 0; }
+.theme-picker-row button, .chosen-themes button { min-width: 2.75rem; }
+.chosen-themes { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; padding: 0; margin: .65rem 0; }
+.chosen-themes li { display: flex; align-items: center; gap: .45rem; padding: .25rem .55rem; border: 1px solid #52657f; border-radius: .45rem; background: #111c31; }
+.chosen-themes button { margin: 0; padding: .1rem .35rem; min-width: 2rem; }
+.session-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pause-label, .quiz-clock[data-level=paused] { color: #fde68a; }
+.pause-label { margin: .25rem 0 .65rem; font-weight: 750; }
+
+.projection-page main { width: 100%; max-width: none; margin: 0; padding: 0; }
+.projection-page #content {
+    min-height: 100dvh;
+    padding: clamp(1rem, 3vw, 3.5rem);
+    border: 0;
+    border-radius: 0;
+    font-size: clamp(1.05rem, 2.45vw, 3.2rem);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.projection-page #notice { margin: .75rem; }
+.projection-page h1 { margin-bottom: .35em; font-size: clamp(1.4rem, 3.1vw, 4rem); }
+.projection-page h2 { margin: .55em 0; font-size: clamp(1.65rem, 3.6vw, 4.65rem); line-height: 1.16; }
+.projection-page h3 { font-size: 1.1em; }
+.projection-page .question-progress, .projection-page #count { font-size: .75em; }
+.projection-page .quiz-clock { font-size: clamp(1.6rem, 5vw, 5.25rem); }
+.projection-page .projected-options { display: grid; gap: .32em; margin: .45em 0; }
+.projection-page .projected-options li { margin: 0; padding: .32em .55em; }
+.projection-page .lobby-projection { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.projection-page .qr { width: min(100%, 22vw); }
+.projection-page .qr :is(canvas, svg) { display: block; width: 100%; height: auto; }
+@media (max-width: 42rem) {
+    .projection-page .lobby-projection { grid-template-columns: 1fr; }
+    .projection-page .qr { width: min(64vw, 17rem); }
+}
+
+.chosen-themes button {
+    background: #3f2028;
+    border-color: #ef4444;
+    color: #fecaca;
+}
+.chosen-themes button:hover { background: #612932; }
+
+.projection-page :is(.lobby-codes > .roster, .correction-roster) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .55rem;
+    font-size: clamp(1.05rem, 1.55vw, 2rem);
+}
+.projection-page :is(.lobby-codes > .roster, .correction-roster) li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: baseline;
+    gap: .12em .65em;
+    inline-size: max-content;
+    min-inline-size: min(100%, 10.5em);
+    max-inline-size: min(100%, 22em);
+    padding: .38em .58em;
+}
+.projection-page :is(.lobby-codes > .roster, .correction-roster) strong { overflow-wrap: anywhere; }
+.projection-page :is(.lobby-codes > .roster, .correction-roster) .participant-code { white-space: nowrap; }
+.projection-page :is(.lobby-codes > .roster, .correction-roster) small { grid-column: 1 / -1; line-height: 1.2; }
+
+.correction-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+    max-width: 34rem;
+    margin: .55rem 0 1rem;
+}
+.correction-controls button { margin: 0; min-height: 3.25rem; }
+.correction-controls .correction-previous {
+    color: #ede9fe;
+    background: #42285f;
+    border-color: #c4b5fd;
+}
+.correction-controls .correction-previous:hover:enabled { background: #563474; }
+.correction-controls .correction-next {
+    color: #dcfce7;
+    background: #174937;
+    border-color: #6ee7b7;
+}
+.correction-controls .correction-next:hover:enabled { background: #226249; }

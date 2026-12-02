@@ -8,7 +8,9 @@ Quizz est une application web autonome pour animer des questionnaires en direct.
 - Salle d’attente, codes individuels à six chiffres, boîtier virtuel et correction question par question.
 - Suivi des réponses dans la salle animateur pendant la séance. Une case grise indique une réponse attendue et une case verte une réponse enregistrée. La justesse est affichée au moment de la correction.
 - Examens blancs SSIAP 1, 2 et 3 générés à partir des banques déposées dans l’administration, avec un nombre de questions configurable et un tirage selon les barèmes par thème.
-- Historique des séances et résultats de chaque participant.
+- Historique des séances et résultats de chaque participant. La permission `quizz.history.view_all` permet de consulter l’historique global en lecture seule.
+- Projection en pleine largeur, cartes adaptatives en salle d’attente et pendant la correction, et navigation de correction à position fixe.
+- Pause et reprise d’une question avec conservation du temps restant.
 - Questionnaires publics ou privés, comptes et permissions propres à l’instance.
 - Personnalisation du QR code et de son logo.
 
@@ -24,7 +26,7 @@ Les trois classeurs sont modifiables et s’importent sans clé.
 
 ## Questions du site
 
-Les animateurs peuvent importer leurs propres banques Excel par thème, puis créer une séance avec tous les thèmes ou un seul. [Télécharger la trame](ops/trame-questions-du-site.xlsx) · [Voir le guide](INSTALLATION.md#questions-du-site).
+Les animateurs peuvent importer leurs propres banques Excel par thème, puis créer une séance avec tous les thèmes ou une sélection de thèmes. [Télécharger la trame](ops/trame-questions-du-site.xlsx) · [Voir le guide](INSTALLATION.md#questions-du-site).
 
 ## Installation
 
@@ -45,6 +47,8 @@ Prérequis : PHP 8.1 ou supérieur avec PDO MySQL et mbstring, GD pour l’impor
 | `quizz.config.update` | Modifier l’adresse HTTPS publique |
 | `quizz.config.qr` | Gérer les logos et la présentation du QR code |
 | `quizz.exams.manage` | Gérer les fichiers d’examens blancs SSIAP |
+| `quizz.exams.toggle` | Activer ou désactiver les banques de questions accessibles |
+| `quizz.history.view_all` | Voir toutes les séances et consulter les notes des séances terminées |
 
 Un gestionnaire peut modifier son nom affiché et son mot de passe. Ses propres permissions et le statut de son compte sont protégés. La suppression d’un autre compte transfère ses questionnaires et ses séances au gestionnaire qui confirme l’action.
 

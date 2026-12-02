@@ -13,8 +13,10 @@ try {
     }
     $input = json_decode(file_get_contents('php://input'), true, 64, JSON_THROW_ON_ERROR);
     $action = $input['action'] ?? '';
-    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'site-bank-themes', 'create', 'host', 'screen', 'start', 'delete-session', 'next-question', 'correction'];
+    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'site-bank-themes', 'create', 'host', 'screen', 'start', 'pause', 'resume', 'delete-session', 'next-question', 'correction'];
+    $history = in_array($action, ['history-list', 'history-session'], true);
     $permission = match (true) {
+        $history => 'quizz.animate',
         $action === 'save-settings' => 'quizz.config.update',
         in_array($action, $hostActions, true) => 'quizz.animate',
         default => null,
@@ -24,16 +26,34 @@ try {
         http_response_code(401);
         throw new DomainException('Reconnectez-vous à Quizz.');
     }
-    if ($permission !== null && !quiz_can($permission)) {
+    $viewAllHistory = $history && quiz_can('quizz.history.view_all');
+    $hasPermission = $permission !== null && quiz_can($permission);
+    if ($permission !== null && !$hasPermission && !$viewAllHistory) {
         http_response_code(403);
         throw new DomainException('Votre compte ne dispose pas de la permission requise.');
     }
-    $manageAll = $permission === 'quizz.animate' && quiz_can('quizz.questionnaires.manage_all');
+    $manageAll = !$history && $permission === 'quizz.animate' && quiz_can('quizz.questionnaires.manage_all');
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
     }
 
     $db = quiz_db();
+    if ($history) {
+        require __DIR__ . '/../lib/session_history.php';
+        if ($action === 'history-list') {
+            echo json_encode(quiz_history_sessions($db, $owner, $viewAllHistory, $hasPermission), JSON_THROW_ON_ERROR);
+        } else {
+            $code = $input['code'] ?? null;
+            if (!is_string($code) || !preg_match('/^[A-F0-9]{12}$/D', $code)) {
+                throw new DomainException('Code de séance invalide.');
+            }
+            $db->beginTransaction();
+            $result = quiz_history_result($db, $code, $owner, $viewAllHistory);
+            $db->commit();
+            echo json_encode($result, JSON_THROW_ON_ERROR);
+        }
+        return;
+    }
     if ($action === 'save-settings') {
         $url = quiz_validate_public_url($input['public_url'] ?? null);
         quiz_query($db, 'INSERT INTO quiz_settings (id,public_url,updated_by) VALUES (1,?,?)
@@ -123,9 +143,9 @@ try {
     }
     if ($action === 'exam-banks') {
         $banks = quiz_query($db, "SELECT id,level,original_name FROM quiz_exam_files
-            WHERE format IN ('xlsxs','xlsx') ORDER BY level,created_at DESC,id DESC")->fetchAll();
+            WHERE active=1 AND format IN ('xlsxs','xlsx') ORDER BY level,created_at DESC,id DESC")->fetchAll();
         $banks = array_merge($banks, quiz_query($db, "SELECT id,'site' AS level,original_name FROM quiz_site_banks
-            WHERE owner_subject=? ORDER BY created_at DESC,id DESC", [$owner])->fetchAll());
+            WHERE owner_subject=? AND active=1 ORDER BY created_at DESC,id DESC", [$owner])->fetchAll());
         echo json_encode($banks, JSON_THROW_ON_ERROR);
         return;
     }
@@ -157,13 +177,10 @@ try {
         }
         if ($site) {
             require_once __DIR__ . '/../lib/site_questions.php';
-            $bank = quiz_site_bank($db, $owner, $input['bank_id'] ?? null);
+            $bank = quiz_site_bank($db, $owner, $input['bank_id'] ?? null, true);
             $count = filter_var($input['question_count'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10000]]);
-            $theme = $input['theme'] ?? null;
-            if ($theme !== null) {
-                $theme = filter_var($theme, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-            }
-            if ($count === false || $theme === false) {
+            $theme = $input['themes'] ?? $input['theme'] ?? null;
+            if ($count === false || ($theme !== null && !is_array($theme) && !is_int($theme))) {
                 throw new DomainException('Choisissez un thème et un nombre de questions valide.');
             }
             $questionnaire = [
@@ -178,7 +195,7 @@ try {
             if (!$bankId || !$count) {
                 throw new DomainException('Choisissez une banque et un nombre de questions valide.');
             }
-            $bank = quiz_query($db, "SELECT level,format,contents FROM quiz_exam_files WHERE id=? AND format IN ('xlsxs','xlsx')", [$bankId])->fetch();
+            $bank = quiz_query($db, "SELECT level,format,contents FROM quiz_exam_files WHERE id=? AND active=1 AND format IN ('xlsxs','xlsx') FOR UPDATE", [$bankId])->fetch();
             if (!$bank || !isset(QUIZ_SSIAP_WEIGHTS[(int) $bank['level']])) {
                 throw new DomainException('Cette banque SSIAP est indisponible.');
             }
@@ -214,7 +231,7 @@ try {
     }
 
     $code = strtoupper(trim((string) ($input['code'] ?? '')));
-    if (!preg_match('/^[A-F0-9]{12}$/D', $code) || !in_array($action, ['host', 'screen', 'start', 'join', 'state', 'answer', 'delete-session', 'next-question', 'correction'], true)) {
+    if (!preg_match('/^[A-F0-9]{12}$/D', $code) || !in_array($action, ['host', 'screen', 'start', 'join', 'state', 'answer', 'pause', 'resume', 'delete-session', 'next-question', 'correction'], true)) {
         throw new DomainException('Code de séance invalide.');
     }
     $db->beginTransaction();
@@ -275,9 +292,10 @@ try {
     }
 
     $count = quiz_count($db, $id, $number);
-    $remaining = $session['question_deadline'] ? (float) (new DateTimeImmutable($session['question_deadline']))->format('U.u') - microtime(true) : 0;
-    if ($session['status'] === 'running' && $remaining <= 0
-        && in_array($action, ['host', 'screen', 'state', 'answer', 'next-question'], true)) {
+    $paused = $session['paused_remaining_us'] !== null;
+    $remaining = quiz_remaining($session);
+    if ($session['status'] === 'running' && !$paused && $remaining <= 0
+        && in_array($action, ['host', 'screen', 'state', 'answer', 'next-question', 'pause'], true)) {
         quiz_advance($db, $session, $questions, max(0, -$remaining));
         if ($action === 'answer') {
             $db->commit();
@@ -293,7 +311,20 @@ try {
         }
         quiz_query($db, "UPDATE sessions SET status='running' WHERE id=?", [$id]);
         quiz_advance($db, $session, $questions);
+    } elseif (in_array($action, ['pause', 'resume'], true)) {
+        if ($session['status'] !== 'running' || ($input['number'] ?? null) !== $number) {
+            throw new DomainException('La question a changé. Réessayez depuis la salle animateur.');
+        }
+        if ($action === 'pause' && !$paused) {
+            quiz_query($db, 'UPDATE sessions SET paused_remaining_us=GREATEST(1,TIMESTAMPDIFF(MICROSECOND,UTC_TIMESTAMP(6),question_deadline)) WHERE id=?', [$id]);
+        } elseif ($action === 'resume' && $paused) {
+            quiz_query($db, 'UPDATE sessions SET question_deadline=TIMESTAMPADD(MICROSECOND,paused_remaining_us,UTC_TIMESTAMP(6)),
+                paused_remaining_us=NULL WHERE id=?', [$id]);
+        }
     } elseif ($action === 'next-question') {
+        if ($paused) {
+            throw new DomainException('Reprenez la séance avant de passer à la question suivante.');
+        }
         if ($session['status'] !== 'running' || ($input['number'] ?? null) !== $number
             || (int) $count['answered'] < (int) $count['joined']) {
             throw new DomainException('Attendez la dernière réponse. Le passage se fera automatiquement à la fin du temps imparti.');
@@ -306,6 +337,10 @@ try {
         }
         quiz_query($db, 'UPDATE sessions SET correction_number=? WHERE id=?', [$target, $id]);
     } elseif ($action === 'answer') {
+        if ($paused) {
+            http_response_code(409);
+            throw new DomainException('Séance en pause. Attendez la reprise pour valider.');
+        }
         if ($session['status'] !== 'running' || ($input['number'] ?? null) !== $number || $remaining <= 0) {
             throw new DomainException('Les réponses à cette question sont closes.');
         }
@@ -331,14 +366,15 @@ try {
     $output = [
         'title' => $session['title'], 'status' => $session['status'], 'number' => $number,
         'total' => count($questions), 'seconds' => (int) $session['question_seconds'], 'counts' => quiz_count($db, $id, $number),
-        'remaining' => $session['question_deadline'] ? max(0, (float) (new DateTimeImmutable($session['question_deadline']))->format('U.u') - microtime(true)) : 0,
+        'paused' => $session['paused_remaining_us'] !== null,
+        'remaining' => max(0, quiz_remaining($session)),
     ];
     if ($session['status'] === 'running') {
         $output['option_count'] = count($questions[$number - 1]['options']);
         if ($action === 'screen') {
             $output['question'] = $questions[$number - 1];
             unset($output['question']['correct']);
-        } elseif (in_array($action, ['host', 'start', 'next-question'], true)) {
+        } elseif (in_array($action, ['host', 'start', 'pause', 'resume', 'next-question'], true)) {
             $output['response_roster'] = quiz_query($db, 'SELECT p.display_name, (a.participant_id IS NOT NULL) AS answered
                 FROM participants p LEFT JOIN answers a ON a.session_id=p.session_id AND a.participant_id=p.id
                     AND a.question_number=?
@@ -373,9 +409,7 @@ try {
                     WHERE p.session_id=? AND p.joined_at IS NOT NULL ORDER BY p.id', [$correction, $id])->fetchAll();
             }
             if ($action !== 'screen') {
-                $output['results'] = quiz_query($db, 'SELECT p.display_name, COALESCE(SUM(a.is_correct),0) AS points
-                    FROM participants p LEFT JOIN answers a ON a.session_id=p.session_id AND a.participant_id=p.id
-                    WHERE p.session_id=? AND p.joined_at IS NOT NULL GROUP BY p.id,p.display_name ORDER BY p.id', [$id])->fetchAll();
+                $output['results'] = quiz_session_results($db, $id);
             }
         }
     }

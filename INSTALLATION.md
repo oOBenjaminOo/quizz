@@ -84,9 +84,17 @@ Sur une instance existante, importez [la migration des banques du site](ops/009-
 1. Avec un compte doté de la permission `quizz.animate`, ouvrez **Administration → Gestion des banques de questions → Questions du site**. Téléchargez la [trame Excel](ops/trame-questions-du-site.xlsx) depuis cette page ou le dépôt.
 2. Enregistrez une copie en `.xlsx` et remplacez les exemples fictifs. Renommez les onglets selon vos thèmes. Conservez un onglet par thème et dupliquez les blocs complets `Question`, `Libellé`, `Réponse 1`, etc. et `La bonne réponse`. Indiquez les numéros des bonnes réponses, séparés par des virgules pour les réponses multiples. Les onglets sans question complète sont ignorés s’ils sont vides.
 3. Déposez le classeur dans **Mes banques** via **Ajouter la banque**. Les banques du site sont privées. Chaque animateur accède aux fichiers qu’il a déposés.
-4. Dans **Espace animateur → Nouvelle séance → Examen blanc**, choisissez **Questions du site**, puis votre fichier. Sélectionnez **Tous les thèmes** ou un thème et indiquez le nombre de questions.
+4. Dans **Espace animateur → Nouvelle séance → Examen blanc**, choisissez **Questions du site**, puis votre fichier. Sélectionnez **Tous les thèmes** ou ajoutez les thèmes voulus avec **+**. Le bouton rouge **−** retire un thème. Quizz tire au moins une question par thème retenu, puis complète au hasard parmi les questions restantes, sans doublon dans la séance.
 
-En mode **Tous les thèmes**, Quizz tire une question dans chaque thème, puis complète au hasard parmi les questions restantes, sans doublon dans la séance. Avec 10 thèmes et 40 questions, le tirage commence donc par 10 questions, puis en ajoute 30. En mode **Un seul thème**, seules les questions du thème choisi entrent dans le tirage. Le formulaire indique les limites du nombre de questions et la séance conserve sa propre copie du tirage.
+## Projection, pause, banques et historique
+
+Pour une instance existante, importez [la migration 010](ops/010-projection-pause-history.sql) dans la base Quizz, après les migrations 007 à 009 et avant de copier les nouveaux fichiers. Les banques déjà déposées sont actives par défaut. L’installateur crée les colonnes et permissions lors d’une installation neuve.
+
+Dans **Administration → Utilisateurs**, cochez **Activer ou désactiver les banques de questions** (`quizz.exams.toggle`) ou **Voir l’historique de toutes les séances** (`quizz.history.view_all`) sur les comptes concernés. Pour changer l’état d’une banque, ouvrez **Gestion des banques de questions**. Désactiver une banque la retire des choix pour les nouvelles séances. Les séances déjà créées conservent leurs questions.
+
+Dans **Historique des séances**, un animateur voit ses séances. Avec la permission d’historique global, le compte voit toutes les séances et peut ouvrir les notes des séances terminées. Les commandes de gestion restent réservées au propriétaire.
+
+Depuis la salle animateur, **Ouvrir la projection** affiche une vue en pleine largeur avec des cartes qui s’adaptent à la longueur des noms. **Mettre en pause** fige le chronomètre et suspend la validation des réponses. **Reprendre** relance la même question avec le temps restant. Après la séance, **Correction précédente** reste à gauche et **Correction suivante** à droite.
 
 ## Vérifier le suivi des réponses
 

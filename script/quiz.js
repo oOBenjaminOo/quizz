@@ -12,6 +12,10 @@ let timer;
 let view = '';
 let questionNumber = 0;
 let clockEnds = 0;
+let pausedSeconds = null;
+let handsetDraft = new Set();
+let commandVersion = 0;
+let commandPending = false;
 let busy = false;
 
 function element(tag, text = '', attributes = {}) {
@@ -70,40 +74,76 @@ function field(label, node) {
 
 const sessionLabels = { waiting: 'En attente', running: 'En cours', finished: 'Terminée' };
 
-function sessionLink(session) {
-    return element('a', session.title, { href: '?mode=host&code=' + session.public_code });
+function sessionDate(value) {
+    const date = new Date(value.replace(' ', 'T') + 'Z');
+    return element('time', date.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
+        { dateTime: date.toISOString() });
+}
+
+function sessionScore(points, total) {
+    return (Math.round(2000 * points / total) / 100).toLocaleString('fr-FR') + ' / 20';
 }
 
 async function showHistory() {
     try {
-        const data = await api('library');
+        const sessions = await api('history-list');
         content.replaceChildren(element('h1', 'Historique des séances'));
-        if (!data.sessions.length) {
+        if (!sessions.length) {
             content.append(element('p', 'Aucune séance enregistrée.'));
             return;
         }
         const list = element('ul', '', { className: 'history-list' });
-        for (const session of data.sessions) {
+        for (const session of sessions) {
             const row = element('li');
-            const remove = button('Supprimer', async () => {
-                if (!confirm('Supprimer définitivement cette séance et ses réponses ? Le questionnaire restera disponible.')) return;
-                remove.disabled = true;
-                try {
-                    await api('delete-session', { code: session.public_code });
-                    await showHistory();
-                } catch (error) {
-                    announce(error.message);
-                    remove.disabled = false;
-                }
-            });
-            remove.className = 'danger';
-            const date = new Date(session.created_at.replace(' ', 'T') + 'Z');
-            row.append(sessionLink(session),
-                element('time', date.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }), { dateTime: date.toISOString() }),
-                element('span', sessionLabels[session.status], { className: 'status' }), remove);
+            const title = session.can_manage
+                ? element('a', session.title, { href: '?mode=host&code=' + session.public_code })
+                : session.public_code
+                    ? element('a', session.title, { href: '?mode=history&code=' + session.public_code })
+                    : element('strong', session.title);
+            row.append(title, sessionDate(session.created_at),
+                element('span', sessionLabels[session.status], { className: 'status' }));
+            if (session.can_manage) {
+                const remove = button('Supprimer', async () => {
+                    if (!confirm('Supprimer définitivement cette séance et ses réponses ? Le questionnaire restera disponible.')) return;
+                    remove.disabled = true;
+                    try {
+                        await api('delete-session', { code: session.public_code });
+                        await showHistory();
+                    } catch (error) {
+                        announce(error.message);
+                        remove.disabled = false;
+                    }
+                });
+                remove.className = 'danger';
+                row.append(remove);
+            }
             list.append(row);
         }
         content.append(list);
+    } catch (error) {
+        announce(error.message);
+    }
+}
+
+async function showHistoryResult() {
+    content.replaceChildren(element('a', '← Historique des séances', { href: '?mode=history' }));
+    try {
+        const session = await api('history-session');
+        const date = element('p', 'Séance du ');
+        date.append(sessionDate(session.created_at));
+        content.append(element('h1', session.title), date, element('h2', 'Notes finales'));
+        if (!session.results.length) {
+            content.append(element('p', 'Aucun résultat enregistré.'));
+            return;
+        }
+        const scores = element('ul', '', { className: 'history-list' });
+        for (const participant of session.results) {
+            const row = element('li');
+            row.append(element('strong', participant.display_name),
+                element('span', sessionScore(participant.points, session.total)));
+            scores.append(row);
+        }
+        content.append(scores);
     } catch (error) {
         announce(error.message);
     }
@@ -297,57 +337,103 @@ function openSessionDialog(questionnaires) {
     level.append(element('option', 'Choisir un niveau', { value: '' }));
     const bank = element('select', '', { required: true });
     const theme = element('select', '', { disabled: true });
-    const themeField = field('Thèmes du site', theme);
-    themeField.hidden = true;
+    const themeRow = element('div', '', { className: 'theme-picker-row' });
+    const addTheme = button('+', () => {
+        if (theme.value === 'all') selectedThemes = null;
+        else {
+            selectedThemes ??= new Set();
+            selectedThemes.add(Number(theme.value));
+        }
+        renderThemes();
+    });
+    addTheme.setAttribute('aria-label', 'Ajouter le thème');
+    const chosenThemes = element('ul', '', { className: 'chosen-themes', ariaLabel: 'Thèmes sélectionnés' });
+    themeRow.append(field('Thèmes du site', theme), addTheme);
+    const themeField = element('div', '', { className: 'theme-picker', hidden: true });
+    themeField.append(themeRow, chosenThemes);
     const defaults = { 1: 30, 2: 40, 3: 40 };
     const count = element('input', '', { type: 'number', min: 1, max: 10000, required: true });
+    const countField = field('Nombre de questions', count);
     const available = element('p', '', { role: 'status', hidden: true });
     const bankStatus = element('p', 'Chargement des banques…', { role: 'status' });
     const manageBanks = element('a', 'Gérer mes banques et télécharger la trame', { href: '?mode=admin&section=exams#site-banks' });
     const examFields = element('fieldset', '', { className: 'session-exam-fields', hidden: true, disabled: true });
     examFields.append(element('legend', 'Banque de questions'), bankStatus, field('Niveau ou banque du site', level),
-        field('Fichier de questions', bank), themeField, field('Nombre de questions', count), available, manageBanks);
+        field('Fichier de questions', bank), themeField, countField, available, manageBanks);
     let banks = [];
     let themes = [];
+    let selectedThemes = null;
     let themeRequest = 0;
     let loadingBanks = false;
     let banksLoaded = false;
 
-    function updateCount() {
-        const all = theme.value === '';
-        const min = all ? themes.length : 1;
-        const max = all ? themes.reduce((sum, item) => sum + item.count, 0) : themes[Number(theme.value)].count;
-        count.min = min;
-        count.max = max;
-        count.value = Math.max(min, Math.min(40, max));
-        available.textContent = min === max ? max + ' questions à tirer.' : 'De ' + min + ' à ' + max + ' questions.';
-        available.hidden = false;
+    function updateAddTheme() {
+        addTheme.disabled = !theme.value || (theme.value === 'all' && selectedThemes === null);
+    }
+
+    function renderThemes() {
+        const picked = selectedThemes === null ? themes : [...selectedThemes].map(index => themes[index]);
+        const min = picked.length;
+        const max = picked.reduce((sum, item) => sum + item.count, 0);
+        const previous = count.value;
+        count.min = Math.max(1, min);
+        count.max = Math.max(1, max);
+        count.disabled = !min;
+        count.value = min ? Math.max(min, Math.min(Number(previous || 40), max)) : '';
+        available.textContent = !min ? 'Ajoutez au moins un thème.'
+            : min === max ? max + (max === 1 ? ' question à tirer.' : ' questions à tirer.')
+                : 'De ' + min + ' à ' + max + ' questions.';
+        theme.replaceChildren(element('option', 'Choisir un thème', { value: '' }),
+            element('option', 'Tous les thèmes', { value: 'all' }),
+            ...themes.flatMap((item, index) => selectedThemes?.has(index) ? [] :
+                [element('option', item.name + ' (' + item.count + ')', { value: index })]));
+        updateAddTheme();
+        if (selectedThemes === null) {
+            chosenThemes.replaceChildren(element('li', 'Tous les thèmes'));
+        } else {
+            chosenThemes.replaceChildren(...[...selectedThemes].map(index => {
+                const item = themes[index];
+                const row = element('li', item.name);
+                const remove = button('−', () => {
+                    selectedThemes.delete(index);
+                    renderThemes();
+                    theme.focus();
+                });
+                remove.setAttribute('aria-label', 'Retirer ' + item.name);
+                row.append(remove);
+                return row;
+            }));
+        }
     }
 
     async function updateBank() {
         const request = ++themeRequest;
         const site = level.value === 'site';
-        themeField.hidden = !site;
+        themeField.hidden = true;
+        countField.hidden = site;
         theme.disabled = true;
+        addTheme.disabled = true;
         themes = [];
+        selectedThemes = null;
         theme.replaceChildren();
+        chosenThemes.replaceChildren();
         count.min = 1;
         count.max = 10000;
         count.value = defaults[level.value] ?? '';
         available.hidden = !site;
         count.disabled = site;
         if (!site) return;
-        available.textContent = bank.value ? 'Chargement des thèmes…' : 'Ajoutez une banque de questions du site pour continuer.';
+        available.textContent = bank.value ? 'Chargement des thèmes…'
+            : bank.options.length > 1 ? 'Choisissez un fichier de questions.' : 'Ajoutez une banque de questions du site pour continuer.';
         if (!bank.value) return;
         try {
             const result = await api('site-bank-themes', { bank_id: bank.value });
             if (request !== themeRequest) return;
             themes = result;
-            theme.append(element('option', 'Tous les thèmes', { value: '' }),
-                ...themes.map((item, index) => element('option', item.name + ' (' + item.count + ')', { value: index })));
             theme.disabled = false;
-            count.disabled = false;
-            updateCount();
+            themeField.hidden = false;
+            countField.hidden = false;
+            renderThemes();
         } catch (failure) {
             if (request === themeRequest) available.textContent = failure.message;
         }
@@ -355,8 +441,8 @@ function openSessionDialog(questionnaires) {
 
     function updateLevel() {
         const matchingBanks = banks.filter(item => String(item.level) === level.value);
-        bank.replaceChildren(...matchingBanks.map(item =>
-            element('option', item.original_name, { value: item.id })));
+        bank.replaceChildren(...(level.value === 'site' ? [element('option', 'Choisir un fichier', { value: '' })] : []),
+            ...matchingBanks.map(item => element('option', item.original_name, { value: item.id })));
         updateBank();
         updateSeconds();
     }
@@ -404,7 +490,7 @@ function openSessionDialog(questionnaires) {
     bank.addEventListener('change', () => {
         if (level.value === 'site') updateBank();
     });
-    theme.addEventListener('change', updateCount);
+    theme.addEventListener('change', updateAddTheme);
 
     const participants = element('fieldset', '', { className: 'participant-fields' });
     const rows = element('div', '', { className: 'participant-rows' });
@@ -446,9 +532,9 @@ function openSessionDialog(questionnaires) {
         const names = [...rows.querySelectorAll('input')].map(input => input.value.trim());
         if (names.some(name => !name)) throw new Error('Renseignez le prénom de chaque participant.');
         const exam = type.value === 'exam';
-        if (exam && level.value === 'site' && count.disabled) throw new Error('Choisissez une banque dont les thèmes sont disponibles.');
+        if (exam && level.value === 'site' && count.disabled) throw new Error('Choisissez une banque et au moins un thème.');
         const source = exam ? { bank_id: bank.value, exam_level: level.value, question_count: Number(count.value) } : { id: selection.value };
-        if (exam && level.value === 'site') source.theme = theme.value === '' ? null : Number(theme.value);
+        if (exam && level.value === 'site') source.themes = selectedThemes === null ? null : [...selectedThemes];
         const session = await api('create', { ...source, session_type: type.value, names: names.join('\n'),
             question_seconds: Number(seconds.value) });
         title.textContent = 'Codes participants';
@@ -554,7 +640,7 @@ function drawHandset(data) {
     display.setAttribute('aria-live', 'polite');
     const readout = element('strong', '', { className: 'handset-readout' });
     const state = element('span', '', { className: 'handset-status' });
-    const selected = new Set(data.selected || []);
+    const selected = data.answered ? new Set(data.selected || []) : handsetDraft;
     display.append(state, readout);
     const heading = element('div', '', { className: 'handset-heading' });
     heading.append(element('h1', 'Quizz'));
@@ -578,7 +664,7 @@ function drawHandset(data) {
         });
         erase.className = 'danger';
         const validate = button('Valider', async () => {
-            if (saving || !selected.size || performance.now() >= clockEnds) return;
+            if (data.paused || saving || !selected.size || performance.now() >= clockEnds) return;
             saving = true;
             refresh();
             try {
@@ -604,9 +690,9 @@ function drawHandset(data) {
         }
         function refresh() {
             const closed = performance.now() >= clockEnds;
-            const locked = data.answered || saving || closed;
+            const locked = data.paused || data.answered || saving || closed;
             state.textContent = 'Question ' + data.number + ' / ' + data.total
-                + (data.answered ? ' · Réponse enregistrée' : closed ? ' · Temps écoulé' : '');
+                + (data.paused ? ' · En pause' : data.answered ? ' · Réponse enregistrée' : closed ? ' · Temps écoulé' : '');
             readout.textContent = [...selected].sort((x, y) => x - y).map(answerLetter).join(' ') || '…';
             keys.forEach((key, index) => {
                 key.disabled = locked;
@@ -633,14 +719,22 @@ let refreshHandset = null;
 function commandButton(label, action, values = {}) {
     return button(label, async event => {
         const control = event.currentTarget;
-        if (control.disabled) return;
+        if (control.disabled || commandPending) return;
         control.disabled = true;
+        commandPending = true;
+        commandVersion++;
         try {
             draw(await api(action, values));
             announce();
         } catch (error) {
             announce(error.message);
+        } finally {
+            commandPending = false;
             control.disabled = false;
+            if (active && !busy) {
+                clearTimeout(timer);
+                timer = setTimeout(poll, 0);
+            }
         }
     });
 }
@@ -648,9 +742,18 @@ function commandButton(label, action, values = {}) {
 function drawCorrection(data) {
     if (mode === 'host') {
         const current = data.correction_number;
-        if (current > 1) content.append(commandButton('Correction précédente', 'correction', { target: current - 1 }));
-        if (current < data.total) content.append(commandButton(current ? 'Correction suivante' : 'Démarrer la correction',
-            'correction', { target: current + 1 }));
+        const navigation = element('div', '', { className: 'correction-controls' });
+        navigation.setAttribute('role', 'group');
+        navigation.setAttribute('aria-label', 'Navigation dans la correction');
+        const previous = commandButton('← Correction précédente', 'correction', { target: current - 1 });
+        previous.className = 'correction-previous';
+        previous.disabled = current <= 1;
+        const next = commandButton(current ? 'Correction suivante →' : 'Démarrer la correction →',
+            'correction', { target: current + 1 });
+        next.className = 'correction-next';
+        next.disabled = current >= data.total;
+        navigation.append(previous, next);
+        content.append(navigation);
     }
     if (!data.correction) {
         content.append(element('p', 'La correction est par question.'));
@@ -659,7 +762,7 @@ function drawCorrection(data) {
     content.append(element('h2', 'Correction ' + data.correction_number + ' / ' + data.total));
     if (mode === 'screen') projectedQuestion(data.correction, data.correction.correct);
     else content.append(element('p', 'Bonne réponse : ' + data.correction.correct.map(answerLetter).join(', ')));
-    const review = element('ul', '', { className: 'roster' });
+    const review = element('ul', '', { className: 'roster correction-roster' });
     for (const answer of data.review) {
         const sent = answer.selected_options === null ? [] : JSON.parse(answer.selected_options);
         const correct = Number(answer.is_correct) === 1;
@@ -680,7 +783,7 @@ function drawCorrection(data) {
         details.append(element('summary', 'Notes finales'));
         const scores = element('ul');
         data.results.forEach(p => scores.append(element('li', p.display_name + ' · ' +
-            (Math.round(2000 * p.points / data.total) / 100).toLocaleString('fr-FR') + ' / 20')));
+            sessionScore(p.points, data.total))));
         details.append(scores);
         content.append(details);
     }
@@ -701,7 +804,9 @@ function updateResponseRoster(list, participants) {
 
 function draw(data) {
     if (data.number < questionNumber || (view.startsWith('finished:') && data.status !== 'finished')) return;
-    const key = [data.status, data.number, data.answered, data.name, data.correction_number].join(':');
+    const key = [data.status, data.number, data.answered, data.name, data.correction_number, data.paused].join(':');
+    if (data.number !== questionNumber) handsetDraft = new Set();
+    pausedSeconds = data.paused ? Math.ceil(data.remaining) : null;
     clockEnds = performance.now() + data.remaining * 1000;
     if (mode === 'play' && data.status === 'running' && data.number > questionNumber) beep();
     questionNumber = data.number;
@@ -719,6 +824,7 @@ function draw(data) {
             const heading = element('div', '', { className: 'projection-heading' });
             const details = element('div');
             details.append(title, element('p', 'Question ' + data.number + ' sur ' + data.total, { className: 'question-progress' }));
+            if (data.paused) details.append(element('p', 'Séance en pause', { className: 'pause-label', role: 'status' }));
             heading.append(details, createClock());
             content.append(heading);
         } else {
@@ -748,10 +854,14 @@ function draw(data) {
                 const next = commandButton(data.number === data.total ? 'Terminer les réponses' : 'Question suivante',
                     'next-question', { number: data.number });
                 next.id = 'next-question';
+                const pause = commandButton(data.paused ? 'Reprendre' : 'Mettre en pause', data.paused ? 'resume' : 'pause',
+                    { number: data.number });
+                const actions = element('div', '', { className: 'session-actions' });
+                actions.append(pause, next);
                 const responseHeading = element('h2', 'Réponses des participants', { id: 'response-roster-heading' });
                 const responses = element('ul', '', { id: 'response-roster', className: 'roster response-roster' });
                 responses.setAttribute('aria-labelledby', responseHeading.id);
-                content.append(next, responseHeading, responses);
+                content.append(actions, responseHeading, responses);
             }
         } else {
             drawCorrection(data);
@@ -779,16 +889,22 @@ function draw(data) {
     const start = document.querySelector('#start');
     if (start) start.disabled = Number(data.counts.joined) === 0;
     const next = document.querySelector('#next-question');
-    if (next) next.disabled = Number(data.counts.answered) < Number(data.counts.joined);
+    if (next) next.disabled = data.paused || Number(data.counts.answered) < Number(data.counts.joined);
 }
 
 async function poll() {
     if (busy || !active) return;
     clearTimeout(timer);
     busy = true;
+    const version = commandVersion;
     try {
-        draw(await api(mode === 'play' ? 'state' : mode));
-        announce();
+        if (!commandPending) {
+            const data = await api(mode === 'play' ? 'state' : mode);
+            if (!commandPending && version === commandVersion) {
+                draw(data);
+                announce();
+            }
+        }
     } catch (error) {
         if (mode === 'play' && error.status === 401) showJoin();
         else {
@@ -801,7 +917,10 @@ async function poll() {
     }
 }
 
-if (mode === 'history') showHistory();
+if (mode === 'history') {
+    if (code) showHistoryResult();
+    else showHistory();
+}
 else if (mode === 'sessions') showLibrary(true);
 else if (mode === 'host' && !code) showLibrary();
 else if (mode === 'play' && !code) showJoin();
@@ -818,12 +937,12 @@ function createClock() {
 }
 
 function updateClock(clock) {
-    const remaining = Math.max(0, Math.ceil((clockEnds - performance.now()) / 1000));
+    const remaining = pausedSeconds ?? Math.max(0, Math.ceil((clockEnds - performance.now()) / 1000));
     const minutes = String(Math.floor(remaining / 60)).padStart(2, '0');
     const seconds = String(remaining % 60).padStart(2, '0');
     const value = minutes + ':' + seconds;
     if (clock.textContent !== value) clock.textContent = value;
-    clock.dataset.level = remaining <= 5 ? 'critical' : remaining <= 15 ? 'warning' : 'normal';
+    clock.dataset.level = pausedSeconds !== null ? 'paused' : remaining <= 5 ? 'critical' : remaining <= 15 ? 'warning' : 'normal';
     return remaining;
 }
 

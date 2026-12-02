@@ -6,7 +6,9 @@ require __DIR__ . '/../lib/bootstrap.php';
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
-if (!quiz_can('quizz.exams.manage')) {
+$canManage = quiz_can('quizz.exams.manage');
+$isToggle = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle';
+if ($isToggle ? !quiz_can('quizz.exams.toggle') : !$canManage) {
     http_response_code(403);
     exit;
 }
@@ -69,6 +71,13 @@ try {
         quiz_query($db, 'INSERT INTO quiz_exam_files (level,original_name,format,contents) VALUES (?,?,?,?)',
             [$level, $name, $format, $contents]);
         $message = 'Fichier ajouté.';
+    } elseif ($action === 'toggle' && $id) {
+        $active = $_POST['active'] ?? null;
+        if (!in_array($active, ['0', '1'], true)) {
+            throw new DomainException('Choisissez un état valide.');
+        }
+        quiz_query($db, 'UPDATE quiz_exam_files SET active=? WHERE id=?', [$active, $id]);
+        $message = $active === '1' ? 'Banque activée.' : 'Banque désactivée.';
     } elseif ($action === 'delete' && $id) {
         $deleted = quiz_query($db, 'DELETE FROM quiz_exam_files WHERE id=?', [$id])->rowCount();
         $message = $deleted ? 'Fichier supprimé.' : 'Ce fichier a déjà été supprimé.';

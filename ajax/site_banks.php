@@ -75,6 +75,17 @@ try {
             [$owner, $name, $contents, json_encode($questions, JSON_THROW_ON_ERROR)]);
         $db->commit();
         $message = 'Banque ajoutée.';
+    } elseif ($action === 'toggle' && $id) {
+        if (!quiz_can('quizz.exams.toggle')) {
+            http_response_code(403);
+            exit;
+        }
+        $active = $_POST['active'] ?? null;
+        if (!in_array($active, ['0', '1'], true)) {
+            throw new DomainException('Choisissez un état valide.');
+        }
+        quiz_query($db, 'UPDATE quiz_site_banks SET active=? WHERE id=? AND owner_subject=?', [$active, $id, $owner]);
+        $message = $active === '1' ? 'Banque activée.' : 'Banque désactivée.';
     } elseif ($action === 'delete' && $id) {
         $deleted = quiz_query($db, 'DELETE FROM quiz_site_banks WHERE id=? AND owner_subject=?', [$id, $owner])->rowCount();
         $message = $deleted ? 'Banque supprimée.' : 'Cette banque est indisponible.';
