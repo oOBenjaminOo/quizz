@@ -110,6 +110,13 @@ function quiz_count(PDO $db, int $id, int $number): array
         [$id, $id, $number])->fetch();
 }
 
+function quiz_session_review(PDO $db, int $sessionId, int $number): array
+{
+    return quiz_query($db, 'SELECT p.display_name, a.selected_options, a.is_correct
+        FROM participants p LEFT JOIN answers a ON a.session_id=p.session_id AND a.participant_id=p.id AND a.question_number=?
+        WHERE p.session_id=? AND p.joined_at IS NOT NULL ORDER BY p.id', [$number, $sessionId])->fetchAll();
+}
+
 function quiz_session_results(PDO $db, int $sessionId): array
 {
     return quiz_query($db, 'SELECT p.display_name, COALESCE(SUM(a.is_correct),0) AS points

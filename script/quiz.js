@@ -95,12 +95,13 @@ async function showHistory() {
         const list = element('ul', '', { className: 'history-list' });
         for (const session of sessions) {
             const row = element('li');
-            const title = session.can_manage
-                ? element('a', session.title, { href: '?mode=host&code=' + session.public_code })
-                : session.public_code
-                    ? element('a', session.title, { href: '?mode=history&code=' + session.public_code })
-                    : element('strong', session.title);
-            row.append(title, sessionDate(session.created_at),
+            const destination = session.status === 'finished' ? 'history' : 'host';
+            const title = session.public_code
+                ? element('a', session.title, { href: '?mode=' + destination + '&code=' + session.public_code })
+                : element('strong', session.title);
+            const summary = element('div', '', { className: 'history-summary' });
+            summary.append(title, element('small', 'Animateur : ' + (session.host_name || 'inconnu')));
+            row.append(summary, sessionDate(session.created_at),
                 element('span', sessionLabels[session.status], { className: 'status' }));
             if (session.can_manage) {
                 const remove = button('Supprimer', async () => {
@@ -125,25 +126,92 @@ async function showHistory() {
     }
 }
 
+function historyReplayUrl(channel, number) {
+    return '?' + new URLSearchParams({ mode: 'history', code, project: '1', replay: channel, question: number });
+}
+
 async function showHistoryResult() {
-    content.replaceChildren(element('a', '← Historique des séances', { href: '?mode=history' }));
+    const projection = query.get('project') === '1';
+    if (!projection) {
+        content.replaceChildren(element('a', '← Historique des séances', { href: '?mode=history' }));
+    }
     try {
         const session = await api('history-session');
         const date = element('p', 'Séance du ');
         date.append(sessionDate(session.created_at));
-        content.append(element('h1', session.title), date, element('h2', 'Notes finales'));
-        if (!session.results.length) {
-            content.append(element('p', 'Aucun résultat enregistré.'));
-            return;
+        content.append(element('h1', session.title), element('p', 'Animateur : ' + (session.host_name || 'inconnu')));
+        if (!projection) content.append(date);
+
+        const channelId = projection ? query.get('replay') :
+            Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(16).padStart(8, '0')).join('');
+        const channel = channelId && /^[a-f0-9]{16}$/.test(channelId) && typeof BroadcastChannel !== 'undefined'
+            ? new BroadcastChannel('quizz-history:' + code + ':' + channelId) : null;
+        const requested = Number(query.get('question'));
+        let current = Number.isInteger(requested) && requested >= 1 && requested <= session.total ? requested : 1;
+        let version = 0;
+        const questionPanel = element('div');
+        const navigation = element('div', '', { className: 'correction-controls' });
+        navigation.setAttribute('role', 'group');
+        navigation.setAttribute('aria-label', 'Navigation dans la correction');
+        const previous = button('← Correction précédente', () => showQuestion(current - 1));
+        previous.className = 'correction-previous';
+        const next = button('Correction suivante →', () => showQuestion(current + 1));
+        next.className = 'correction-next';
+        navigation.append(previous, next);
+        const replay = element('a', 'Projeter la correction', { className: 'primary', target: '_blank', rel: 'noopener' });
+        if (!projection) content.append(replay);
+        if (!projection || !channel) content.append(navigation);
+        content.append(questionPanel);
+
+        async function showQuestion(number) {
+            if (!Number.isInteger(number) || number < 1 || number > session.total) return;
+            const request = ++version;
+            previous.disabled = true;
+            next.disabled = true;
+            try {
+                const data = await api('history-question', { number });
+                if (request !== version) return;
+                current = number;
+                const heading = element('p', 'Correction ' + number + ' / ' + session.total, { className: 'question-progress' });
+                questionPanel.replaceChildren(heading);
+                projectedQuestion(data.correction, data.correction.correct, questionPanel);
+                questionPanel.append(correctionReview(data.review));
+                replay.href = historyReplayUrl(channelId, current);
+                if (!projection) channel?.postMessage(current);
+                announce('');
+            } catch (error) {
+                if (request === version) announce(error.message);
+            } finally {
+                if (request === version) {
+                    previous.disabled = current <= 1;
+                    next.disabled = current >= session.total;
+                }
+            }
         }
-        const scores = element('ul', '', { className: 'history-list' });
-        for (const participant of session.results) {
-            const row = element('li');
-            row.append(element('strong', participant.display_name),
-                element('span', sessionScore(participant.points, session.total)));
-            scores.append(row);
+        if (channel) {
+            channel.onmessage = ({ data }) => {
+                if (projection && Number.isInteger(data)) showQuestion(data);
+                if (!projection && data === 'ready') channel.postMessage(current);
+            };
         }
-        content.append(scores);
+
+        if (!projection) {
+            content.append(element('h2', 'Notes finales'));
+            if (!session.results.length) {
+                content.append(element('p', 'Aucun résultat enregistré.'));
+            } else {
+                const scores = element('ul', '', { className: 'history-list' });
+                for (const participant of session.results) {
+                    const row = element('li');
+                    row.append(element('strong', participant.display_name),
+                        element('span', sessionScore(participant.points, session.total)));
+                    scores.append(row);
+                }
+                content.append(scores);
+            }
+        }
+        showQuestion(current);
+        if (projection) channel?.postMessage('ready');
     } catch (error) {
         announce(error.message);
     }
@@ -625,13 +693,13 @@ function answerLetter(index) {
     return label;
 }
 
-function projectedQuestion(question, correct = []) {
+function projectedQuestion(question, correct = [], target = content) {
     const options = element('ol', '', { className: 'projected-options' });
     question.options.forEach((option, index) => {
         options.append(element('li', answerLetter(index) + '. ' + option + (correct.includes(index) ? ' (bonne réponse)' : ''),
             { className: correct.includes(index) ? 'correct' : '' }));
     });
-    content.append(element('h2', question.text), options);
+    target.append(element('h2', question.text), options);
 }
 
 function drawHandset(data) {
@@ -762,8 +830,21 @@ function drawCorrection(data) {
     content.append(element('h2', 'Correction ' + data.correction_number + ' / ' + data.total));
     if (mode === 'screen') projectedQuestion(data.correction, data.correction.correct);
     else content.append(element('p', 'Bonne réponse : ' + data.correction.correct.map(answerLetter).join(', ')));
+    content.append(correctionReview(data.review));
+    if (mode === 'host' && data.results) {
+        const details = element('details');
+        details.append(element('summary', 'Notes finales'));
+        const scores = element('ul');
+        data.results.forEach(p => scores.append(element('li', p.display_name + ' · ' +
+            sessionScore(p.points, data.total))));
+        details.append(scores);
+        content.append(details);
+    }
+}
+
+function correctionReview(answers) {
     const review = element('ul', '', { className: 'roster correction-roster' });
-    for (const answer of data.review) {
+    for (const answer of answers) {
         const sent = answer.selected_options === null ? [] : JSON.parse(answer.selected_options);
         const correct = Number(answer.is_correct) === 1;
         const result = !sent.length ? 'Sans réponse' : correct ? 'Bonne réponse' : 'Réponse incorrecte';
@@ -777,16 +858,7 @@ function drawCorrection(data) {
         }
         review.append(row);
     }
-    content.append(review);
-    if (mode === 'host' && data.results) {
-        const details = element('details');
-        details.append(element('summary', 'Notes finales'));
-        const scores = element('ul');
-        data.results.forEach(p => scores.append(element('li', p.display_name + ' · ' +
-            sessionScore(p.points, data.total))));
-        details.append(scores);
-        content.append(details);
-    }
+    return review;
 }
 
 function updateResponseRoster(list, participants) {

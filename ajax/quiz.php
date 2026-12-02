@@ -14,7 +14,7 @@ try {
     $input = json_decode(file_get_contents('php://input'), true, 64, JSON_THROW_ON_ERROR);
     $action = $input['action'] ?? '';
     $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'site-bank-themes', 'create', 'host', 'screen', 'start', 'pause', 'resume', 'delete-session', 'next-question', 'correction'];
-    $history = in_array($action, ['history-list', 'history-session'], true);
+    $history = in_array($action, ['history-list', 'history-session', 'history-question'], true);
     $permission = match (true) {
         $history => 'quizz.animate',
         $action === 'save-settings' => 'quizz.config.update',
@@ -33,6 +33,7 @@ try {
         throw new DomainException('Votre compte ne dispose pas de la permission requise.');
     }
     $manageAll = !$history && $permission === 'quizz.animate' && quiz_can('quizz.questionnaires.manage_all');
+    $user = $action === 'create' ? portal_auth_current_user() : null;
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
     }
@@ -47,8 +48,12 @@ try {
             if (!is_string($code) || !preg_match('/^[A-F0-9]{12}$/D', $code)) {
                 throw new DomainException('Code de séance invalide.');
             }
+            $number = $action === 'history-question' ? ($input['number'] ?? 0) : null;
+            if ($action === 'history-question' && (!is_int($number) || $number < 1)) {
+                throw new DomainException('Numéro de question invalide.');
+            }
             $db->beginTransaction();
-            $result = quiz_history_result($db, $code, $owner, $viewAllHistory);
+            $result = quiz_history_result($db, $code, $owner, $viewAllHistory, $number);
             $db->commit();
             echo json_encode($result, JSON_THROW_ON_ERROR);
         }
@@ -213,8 +218,10 @@ try {
             }
         }
         $code = quiz_code();
-        quiz_query($db, 'INSERT INTO sessions (questionnaire_id,owner_subject,public_code,title,questions,question_seconds) VALUES (?,?,?,?,?,?)',
-            [$questionnaire['id'], $owner, $code, $questionnaire['title'], $questionnaire['questions'], $seconds]);
+        $hostName = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: ($user['username'] ?? null);
+        quiz_query($db, 'INSERT INTO sessions (questionnaire_id,owner_subject,host_name,public_code,title,questions,question_seconds) VALUES (?,?,?,?,?,?,?)',
+            [$questionnaire['id'], $owner, $hostName === null ? null : mb_substr($hostName, 0, 200),
+                $code, $questionnaire['title'], $questionnaire['questions'], $seconds]);
         $id = (int) $db->lastInsertId();
         foreach ($names as $index => $name) {
             $invite = quiz_code();
@@ -403,10 +410,7 @@ try {
             if ($correction > 0) {
                 $question = $questions[$correction - 1];
                 $output['correction'] = $action === 'screen' ? $question : ['correct' => $question['correct']];
-                $output['review'] = quiz_query($db, 'SELECT p.display_name, a.selected_options, a.is_correct
-                    FROM participants p LEFT JOIN answers a ON a.session_id=p.session_id AND a.participant_id=p.id
-                        AND a.question_number=?
-                    WHERE p.session_id=? AND p.joined_at IS NOT NULL ORDER BY p.id', [$correction, $id])->fetchAll();
+                $output['review'] = quiz_session_review($db, $id, $correction);
             }
             if ($action !== 'screen') {
                 $output['results'] = quiz_session_results($db, $id);

@@ -317,3 +317,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     border-color: #6ee7b7;
 }
 .correction-controls .correction-next:hover:enabled { background: #226249; }
+
+.history-summary { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.history-summary small { display: block; color: #cbd5e1; }

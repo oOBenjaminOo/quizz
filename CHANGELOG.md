@@ -2,6 +2,9 @@
 
 ## Sur la branche main
 
+- Affichage de l’animateur dans l’historique et relecture des séances terminées question par question, avec projection synchronisée dans le même navigateur.
+- Ajout de la [migration 011](ops/011-history-replay.sql) pour mémoriser le nom de l’animateur.
+
 - Ajout de la permission `quizz.history.view_all` pour voir toutes les séances et consulter les notes des séances terminées en lecture seule.
 - Projection en pleine largeur avec cartes adaptatives dans la salle d’attente et pendant la correction.
 - Navigation de correction à position fixe et pause avec reprise du temps restant.

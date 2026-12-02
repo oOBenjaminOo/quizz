@@ -92,7 +92,9 @@ Pour une instance existante, importez [la migration 010](ops/010-projection-paus
 
 Dans **Administration → Utilisateurs**, cochez **Activer ou désactiver les banques de questions** (`quizz.exams.toggle`) ou **Voir l’historique de toutes les séances** (`quizz.history.view_all`) sur les comptes concernés. Pour changer l’état d’une banque, ouvrez **Gestion des banques de questions**. Désactiver une banque la retire des choix pour les nouvelles séances. Les séances déjà créées conservent leurs questions.
 
-Dans **Historique des séances**, un animateur voit ses séances. Avec la permission d’historique global, le compte voit toutes les séances et peut ouvrir les notes des séances terminées. Les commandes de gestion restent réservées au propriétaire.
+Dans **Historique des séances**, un animateur voit ses séances. Avec la permission d’historique global, le compte voit toutes les séances. Cliquez sur une séance terminée pour voir les notes, les questions, les bonnes réponses et les réponses des participants. **Projeter la correction** ouvre un onglet qui suit la navigation dans le même navigateur. La relecture conserve les réponses, les notes et la position de correction de la séance d’origine.
+
+Pour afficher les noms des animateurs sur une instance existante, importez [la migration 011](ops/011-history-replay.sql) après la migration 010. Elle mémorise le nom associé aux séances existantes lorsqu’un compte peut être retrouvé. Les nouvelles séances enregistrent le nom de leur animateur à leur création.
 
 Depuis la salle animateur, **Ouvrir la projection** affiche une vue en pleine largeur avec des cartes qui s’adaptent à la longueur des noms. **Mettre en pause** fige le chronomètre et suspend la validation des réponses. **Reprendre** relance la même question avec le temps restant. Après la séance, **Correction précédente** reste à gauche et **Correction suivante** à droite.
 
