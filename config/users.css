@@ -84,6 +84,8 @@
 
 .users-access { flex: 1; }
 .users-access h3 { color: #e2e8f0; font-size: .9rem; margin: 0 0 .5rem; }
+.users-grant-groups { display: grid; gap: .6rem; }
+.users-grant-groups h4 { color: #cbd5e1; font-size: .78rem; margin: 0 0 .25rem; }
 .users-grants {
     display: flex;
     flex-wrap: wrap;
@@ -124,6 +126,21 @@
 .users-dialog input:not([type=checkbox]) { margin-top: .25rem; }
 .users-dialog input[readonly] { color: #cbd5e1; background: #1a263a; }
 .users-permission-fields { min-width: 0; }
+.users-permission-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .55rem .7rem;
+}
+.users-permission-group {
+    min-width: 0;
+    margin: 0;
+    padding: .3rem .6rem .6rem;
+    border: 1px solid #3a5274;
+    border-radius: .55rem;
+    background: #111c31;
+}
+.users-permission-group legend { padding: 0 .25rem; color: #bfdbfe; font-size: .86rem; font-weight: 700; }
+.users-permission-group .users-checkbox { margin: .35rem 0 0; font-size: .87rem; }
 .users-checkbox {
     display: flex;
     align-items: flex-start;

@@ -2,6 +2,8 @@
 
 ## Sur la branche main
 
+- Regroupement des permissions par thème dans l’administration des utilisateurs.
+
 - Historique paginé côté serveur à 10 séances par défaut, avec des options à 25 et 50.
 - Ajout de la [migration 012](ops/012-history-permissions.sql) et de la permission de supprimer les séances terminées des autres animateurs. L’attribution et la suppression exigent la permission d’historique global.
 

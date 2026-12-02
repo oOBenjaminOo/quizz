@@ -67,7 +67,7 @@ header('Referrer-Policy: same-origin');
     <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png?v=2">
     <link rel="stylesheet" href="config/quiz.css?v=25">
     <?php if ($mode === 'users' && $canManageUsers && !$loginRequired): ?>
-        <link rel="stylesheet" href="config/users.css?v=1">
+        <link rel="stylesheet" href="config/users.css?v=2">
         <script src="script/users.js?v=1" defer></script>
     <?php endif; ?>
     <?php if ($isAdmin): ?>

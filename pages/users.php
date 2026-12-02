@@ -5,8 +5,29 @@ if (($mode ?? '') !== 'users' || !$canManageUsers) {
 }
 $database = quiz_db();
 $accounts = $database->query('SELECT id,username,first_name,active FROM users ORDER BY username')->fetchAll();
-$permissions = $database->query('SELECT id,slug,label FROM permissions ORDER BY label')->fetchAll();
+$permissions = $database->query('SELECT id,slug,label FROM permissions ORDER BY id')->fetchAll();
 $permissionLabels = array_column($permissions, 'label', 'id');
+$permissionGroups = [
+    'Animation et questionnaires' => [],
+    'Historique des séances' => [],
+    'Banques de questions' => [],
+    'Comptes utilisateurs' => [],
+    'Paramètres système' => [],
+    'Autres permissions' => [],
+];
+foreach ($permissions as $permission) {
+    [$namespace, $area] = array_pad(explode('.', $permission['slug'], 3), 2, '');
+    $theme = match ($namespace . '.' . $area) {
+        'quizz.animate', 'quizz.questionnaires' => 'Animation et questionnaires',
+        'quizz.history' => 'Historique des séances',
+        'quizz.exams' => 'Banques de questions',
+        'quizz.users' => 'Comptes utilisateurs',
+        'quizz.config' => 'Paramètres système',
+        default => 'Autres permissions',
+    };
+    $permissionGroups[$theme][$permission['id']] = $permission;
+}
+$permissionGroups = array_filter($permissionGroups);
 $assigned = [];
 foreach ($database->query('SELECT user_id,permission_id FROM user_permissions') as $grant) {
     $assigned[$grant['user_id']][$grant['permission_id']] = true;
@@ -56,9 +77,19 @@ $escape = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES | EN
                 <div class="users-access">
                     <h3>Accès attribués</h3>
                     <?php if ($grants): ?>
-                        <ul class="users-grants">
-                            <?php foreach ($grants as $label): ?><li><?= $escape($label) ?></li><?php endforeach; ?>
-                        </ul>
+                        <div class="users-grant-groups">
+                            <?php foreach ($permissionGroups as $theme => $group): ?>
+                                <?php $accountGrants = array_intersect_key($grants, $group); ?>
+                                <?php if ($accountGrants): ?>
+                                    <div>
+                                        <h4><?= $escape($theme) ?></h4>
+                                        <ul class="users-grants">
+                                            <?php foreach ($accountGrants as $label): ?><li><?= $escape($label) ?></li><?php endforeach; ?>
+                                        </ul>
+                                    </div>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </div>
                     <?php else: ?>
                         <p>Aucun accès attribué.</p>
                     <?php endif; ?>
@@ -93,12 +124,19 @@ $escape = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES | EN
         <fieldset class="users-permission-fields">
             <legend>Accès à attribuer</legend>
             <p class="users-form-help" data-own-help hidden>Les accès de votre propre compte sont protégés.</p>
-            <?php foreach ($permissions as $permission): ?>
-                <label class="users-checkbox">
-                    <input type="checkbox" name="permissions[]" value="<?= $escape($permission['slug']) ?>" data-permission-id="<?= (int) $permission['id'] ?>">
-                    <?= $escape($permission['label']) ?>
-                </label>
-            <?php endforeach; ?>
+            <div class="users-permission-groups">
+                <?php foreach ($permissionGroups as $theme => $group): ?>
+                    <fieldset class="users-permission-group">
+                        <legend><?= $escape($theme) ?></legend>
+                        <?php foreach ($group as $permission): ?>
+                            <label class="users-checkbox">
+                                <input type="checkbox" name="permissions[]" value="<?= $escape($permission['slug']) ?>" data-permission-id="<?= (int) $permission['id'] ?>">
+                                <?= $escape($permission['label']) ?>
+                            </label>
+                        <?php endforeach; ?>
+                    </fieldset>
+                <?php endforeach; ?>
+            </div>
         </fieldset>
         <div class="users-dialog-actions">
             <button type="button" data-close-dialog>Annuler</button>
