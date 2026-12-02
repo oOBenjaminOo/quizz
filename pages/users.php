@@ -6,7 +6,6 @@ if (($mode ?? '') !== 'users' || !$canManageUsers) {
 $database = quiz_db();
 $accounts = $database->query('SELECT id,username,first_name,active FROM users ORDER BY username')->fetchAll();
 $permissions = $database->query('SELECT id,slug,label FROM permissions ORDER BY id')->fetchAll();
-$permissionLabels = array_column($permissions, 'label', 'id');
 $permissionGroups = [
     'Animation et questionnaires' => [],
     'Historique des séances' => [],
@@ -59,7 +58,7 @@ $escape = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES | EN
             $own = $id === (int) $quizUser['id'];
             $active = (bool) $account['active'];
             $name = $account['first_name'] ?: $account['username'];
-            $grants = array_intersect_key($permissionLabels, $assigned[$id] ?? []);
+            $grants = $assigned[$id] ?? [];
             ?>
             <li class="users-card" data-user-id="<?= $id ?>" data-user-name="<?= $escape($account['first_name']) ?>"
                 data-username="<?= $escape($account['username']) ?>" data-active="<?= (int) $active ?>"
@@ -73,26 +72,6 @@ $escape = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES | EN
                     <span class="users-state <?= $active ? 'users-state-active' : 'users-state-inactive' ?>">
                         <?= $active ? 'Actif' : 'Désactivé' ?>
                     </span>
-                </div>
-                <div class="users-access">
-                    <h3>Accès attribués</h3>
-                    <?php if ($grants): ?>
-                        <div class="users-grant-groups">
-                            <?php foreach ($permissionGroups as $theme => $group): ?>
-                                <?php $accountGrants = array_intersect_key($grants, $group); ?>
-                                <?php if ($accountGrants): ?>
-                                    <div>
-                                        <h4><?= $escape($theme) ?></h4>
-                                        <ul class="users-grants">
-                                            <?php foreach ($accountGrants as $label): ?><li><?= $escape($label) ?></li><?php endforeach; ?>
-                                        </ul>
-                                    </div>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php else: ?>
-                        <p>Aucun accès attribué.</p>
-                    <?php endif; ?>
                 </div>
                 <div class="users-card-actions">
                     <button type="button" data-edit-user aria-label="Modifier <?= $escape($account['username']) ?>">Modifier</button>

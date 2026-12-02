@@ -2,6 +2,8 @@
 
 ## Sur la branche main
 
+- Tuiles utilisateurs allégées. Les permissions attribuées se consultent dans le formulaire de modification.
+
 - Regroupement des permissions par thème dans l’administration des utilisateurs.
 
 - Historique paginé côté serveur à 10 séances par défaut, avec des options à 25 et 50.

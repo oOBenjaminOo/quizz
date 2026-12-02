@@ -8,7 +8,7 @@
 }
 
 .users-toolbar h1 { margin: 0 0 .3rem; }
-.users-toolbar p, .users-identity p, .users-access p, .users-form-help {
+.users-toolbar p, .users-identity p, .users-form-help {
     margin: 0;
     color: #cbd5e1;
     font-size: .875rem;
@@ -82,29 +82,6 @@
 .users-state-active { color: #bbf7d0; background: #174236; }
 .users-state-inactive { color: #e2e8f0; background: #334155; }
 
-.users-access { flex: 1; }
-.users-access h3 { color: #e2e8f0; font-size: .9rem; margin: 0 0 .5rem; }
-.users-grant-groups { display: grid; gap: .6rem; }
-.users-grant-groups h4 { color: #cbd5e1; font-size: .78rem; margin: 0 0 .25rem; }
-.users-grants {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .35rem;
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-.users-grants li {
-    max-width: 100%;
-    padding: .16rem .5rem;
-    color: #dbeafe;
-    border: 1px solid #3a5274;
-    border-radius: .4rem;
-    background: #1a2c45;
-    font-size: .8rem;
-    overflow-wrap: anywhere;
-}
-
 .users-card-actions, .users-dialog-actions {
     display: flex;
     flex-wrap: wrap;
@@ -113,6 +90,7 @@
     border-top: 1px solid #334155;
 }
 .users-card-actions button, .users-dialog-actions button, .users-toolbar button { margin: 0; }
+.users-card-actions { margin-top: auto; }
 .users-card-actions button { padding: .38rem .6rem; font-size: .87rem; }
 .users-card-actions .users-delete { color: #fecaca; border-color: #91535e; background: transparent; }
 .users-card-actions .users-delete:hover { background: #3f2028; }

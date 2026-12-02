@@ -55,7 +55,7 @@ L’historique affiche 10 séances par page par défaut. Le menu permet de passe
 
 Un gestionnaire peut modifier son nom affiché et son mot de passe. Ses propres permissions et le statut de son compte sont protégés. La suppression d’un autre compte transfère ses questionnaires et ses séances au gestionnaire qui confirme l’action.
 
-Dans **Administration → Utilisateurs**, les accès sont regroupés par thème sur les fiches des comptes et dans le formulaire d’attribution.
+Dans **Administration → Utilisateurs**, cliquez sur **Modifier** pour consulter les accès attribués à un compte. Les permissions sont regroupées par thème dans le formulaire.
 
 Lors de la création, la visibilité par défaut est **Privé**. Un questionnaire **Public** peut être utilisé par tout animateur. Si l’auteur active la protection, seuls l’auteur et les gestionnaires peuvent le modifier ou le supprimer. Sans protection, tous les animateurs peuvent le modifier ou le supprimer. Un questionnaire **Privé** est réservé à son auteur et aux animateurs habilités à gérer tous les questionnaires. L’auteur et ces gestionnaires peuvent en modifier la visibilité. La bibliothèque affiche le statut près du titre.
 
