@@ -197,7 +197,7 @@ async function showHistoryResult() {
                 if (request !== version) return;
                 current = number;
                 if (projection) {
-                    drawFittedQuestion(data.correction, data.correction.correct);
+                    drawFittedQuestion(data.correction, { correct: data.correction.correct, review: data.review });
                     if (!channel && !navigation.isConnected) content.append(navigation);
                 } else {
                     const heading = element('p', 'Correction ' + number + ' / ' + session.total, { className: 'question-progress' });
@@ -749,7 +749,7 @@ function fitLiveQuestion() {
     question.style.setProperty('--question-font-size', lower + 'px');
 }
 
-function drawFittedQuestion(question, correct = [], paused = false) {
+function drawFittedQuestion(question, { correct = [], review = [], paused = false } = {}) {
     let frame = content.querySelector('.live-question-frame');
     if (!frame) {
         frame = element('div', '', { className: 'live-question-frame' });
@@ -757,6 +757,7 @@ function drawFittedQuestion(question, correct = [], paused = false) {
     }
     frame.replaceChildren();
     projectedQuestion(question, correct, frame);
+    if (review.length) frame.append(correctionReview(review));
     content.classList.add('live-question');
     const watermark = content.querySelector('.projection-pause');
     if (paused && !watermark) {
@@ -910,6 +911,7 @@ function drawCorrection(data) {
 
 function correctionReview(answers) {
     const review = element('ul', '', { className: 'roster correction-roster' });
+    review.setAttribute('aria-label', 'Réponses des apprenants');
     for (const answer of answers) {
         const sent = answer.selected_options === null ? [] : JSON.parse(answer.selected_options);
         const correct = Number(answer.is_correct) === 1;
@@ -953,11 +955,11 @@ function draw(data) {
         refreshHandset = null;
         if (mode === 'screen') {
             if (data.status === 'running') {
-                drawFittedQuestion(data.question, [], data.paused);
+                drawFittedQuestion(data.question, { paused: data.paused });
                 return;
             }
             if (data.status === 'finished' && data.correction) {
-                drawFittedQuestion(data.correction, data.correction.correct);
+                drawFittedQuestion(data.correction, { correct: data.correction.correct, review: data.review });
                 return;
             }
         }

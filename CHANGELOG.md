@@ -2,6 +2,8 @@
 
 ## Sur la branche main
 
+- Affichage des réponses des apprenants et de leur résultat sous les choix de réponse pendant la correction projetée, en séance et depuis l’historique. Les vignettes se répartissent sur plusieurs lignes dans l’espace disponible.
+
 - Affichage adaptatif de la question et de ses choix pendant la correction projetée, en séance et depuis l’historique.
 - Filigrane orange « PAUSE » sur la projection pendant la suspension d’une séance.
 
