@@ -268,6 +268,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     height: 100dvh;
     padding: clamp(.5rem, 2.25vmin, 2rem);
 }
+.projection-page #content.live-question:has(> .projection-timer) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: clamp(.25rem, 1vmin, .65rem);
+}
+.projection-page .live-question:has(> .projection-timer) .live-question-frame {
+    grid-area: 2 / 1;
+}
+.projection-page .live-question > .projection-timer {
+    grid-area: 1 / 1;
+    justify-self: end;
+    padding: .18em .42em;
+    font-size: clamp(1.1rem, 3.2vmin, 2.25rem);
+}
 .projection-page #notice:has(+ .live-question) {
     position: fixed;
     z-index: 2;

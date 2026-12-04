@@ -2,6 +2,8 @@
 
 ## Sur la branche main
 
+- Retour du chronomètre pendant les questions projetées. Le format compact en haut à droite conserve les couleurs d’alerte et laisse le texte s’ajuster à l’espace restant.
+
 - Affichage des réponses des apprenants et de leur résultat sous les choix de réponse pendant la correction projetée, en séance et depuis l’historique. Les vignettes se répartissent sur plusieurs lignes dans l’espace disponible.
 
 - Affichage adaptatif de la question et de ses choix pendant la correction projetée, en séance et depuis l’historique.

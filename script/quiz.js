@@ -735,7 +735,9 @@ function fitLiveQuestion() {
     if (!content.classList.contains('live-question')) return;
     const question = content.firstElementChild;
     const style = getComputedStyle(content);
-    const height = content.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    let height = content.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const clock = content.querySelector('.projection-timer');
+    if (clock) height -= clock.getBoundingClientRect().height + parseFloat(style.rowGap);
     if (height <= 0) return;
 
     let lower = 1;
@@ -749,7 +751,7 @@ function fitLiveQuestion() {
     question.style.setProperty('--question-font-size', lower + 'px');
 }
 
-function drawFittedQuestion(question, { correct = [], review = [], paused = false } = {}) {
+function drawFittedQuestion(question, { correct = [], review = [], paused = false, timed = false } = {}) {
     let frame = content.querySelector('.live-question-frame');
     if (!frame) {
         frame = element('div', '', { className: 'live-question-frame' });
@@ -759,6 +761,12 @@ function drawFittedQuestion(question, { correct = [], review = [], paused = fals
     projectedQuestion(question, correct, frame);
     if (review.length) frame.append(correctionReview(review));
     content.classList.add('live-question');
+    const clock = content.querySelector('.projection-timer');
+    if (timed && !clock) {
+        const timer = createClock();
+        timer.classList.add('projection-timer');
+        content.append(timer);
+    } else if (!timed) clock?.remove();
     const watermark = content.querySelector('.projection-pause');
     if (paused && !watermark) {
         content.append(element('div', 'PAUSE', { className: 'projection-pause', role: 'status' }));
@@ -955,7 +963,7 @@ function draw(data) {
         refreshHandset = null;
         if (mode === 'screen') {
             if (data.status === 'running') {
-                drawFittedQuestion(data.question, { paused: data.paused });
+                drawFittedQuestion(data.question, { paused: data.paused, timed: true });
                 return;
             }
             if (data.status === 'finished' && data.correction) {
