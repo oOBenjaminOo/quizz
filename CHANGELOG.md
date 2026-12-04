@@ -2,6 +2,9 @@
 
 ## Sur la branche main
 
+- Affichage adaptatif de la question et de ses choix pendant la correction projetée, en séance et depuis l’historique.
+- Filigrane orange « PAUSE » sur la projection pendant la suspension d’une séance.
+
 - Pendant une séance, la projection affiche uniquement la question et ses choix de réponse. Le texte s’adapte à la fenêtre et garde une marge sur les bords.
 
 - Tuiles utilisateurs allégées. Les permissions attribuées se consultent dans le formulaire de modification.

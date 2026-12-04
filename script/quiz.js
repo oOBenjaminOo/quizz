@@ -161,10 +161,11 @@ async function showHistoryResult() {
     }
     try {
         const session = await api('history-session');
-        const date = element('p', 'Séance du ');
-        date.append(sessionDate(session.created_at));
-        content.append(element('h1', session.title), element('p', 'Animateur : ' + (session.host_name || 'inconnu')));
-        if (!projection) content.append(date);
+        if (!projection) {
+            const date = element('p', 'Séance du ');
+            date.append(sessionDate(session.created_at));
+            content.append(element('h1', session.title), element('p', 'Animateur : ' + (session.host_name || 'inconnu')), date);
+        }
 
         const channelId = projection ? query.get('replay') :
             Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(16).padStart(8, '0')).join('');
@@ -183,9 +184,8 @@ async function showHistoryResult() {
         next.className = 'correction-next';
         navigation.append(previous, next);
         const replay = element('a', 'Projeter la correction', { className: 'primary', target: '_blank', rel: 'noopener' });
-        if (!projection) content.append(replay);
-        if (!projection || !channel) content.append(navigation);
-        content.append(questionPanel);
+        if (!projection) content.append(replay, navigation, questionPanel);
+        else if (!channel) navigation.classList.add('projection-navigation');
 
         async function showQuestion(number) {
             if (!Number.isInteger(number) || number < 1 || number > session.total) return;
@@ -196,12 +196,17 @@ async function showHistoryResult() {
                 const data = await api('history-question', { number });
                 if (request !== version) return;
                 current = number;
-                const heading = element('p', 'Correction ' + number + ' / ' + session.total, { className: 'question-progress' });
-                questionPanel.replaceChildren(heading);
-                projectedQuestion(data.correction, data.correction.correct, questionPanel);
-                questionPanel.append(correctionReview(data.review));
-                replay.href = historyReplayUrl(channelId, current);
-                if (!projection) channel?.postMessage(current);
+                if (projection) {
+                    drawFittedQuestion(data.correction, data.correction.correct);
+                    if (!channel && !navigation.isConnected) content.append(navigation);
+                } else {
+                    const heading = element('p', 'Correction ' + number + ' / ' + session.total, { className: 'question-progress' });
+                    questionPanel.replaceChildren(heading);
+                    projectedQuestion(data.correction, data.correction.correct, questionPanel);
+                    questionPanel.append(correctionReview(data.review));
+                    replay.href = historyReplayUrl(channelId, current);
+                    channel?.postMessage(current);
+                }
                 announce('');
             } catch (error) {
                 if (request === version) announce(error.message);
@@ -744,10 +749,19 @@ function fitLiveQuestion() {
     question.style.setProperty('--question-font-size', lower + 'px');
 }
 
-function drawLiveQuestion(question) {
-    const frame = element('div', '', { className: 'live-question-frame' });
-    projectedQuestion(question, [], frame);
-    content.append(frame);
+function drawFittedQuestion(question, correct = [], paused = false) {
+    let frame = content.querySelector('.live-question-frame');
+    if (!frame) {
+        frame = element('div', '', { className: 'live-question-frame' });
+        content.replaceChildren(frame);
+    }
+    frame.replaceChildren();
+    projectedQuestion(question, correct, frame);
+    content.classList.add('live-question');
+    const watermark = content.querySelector('.projection-pause');
+    if (paused && !watermark) {
+        content.append(element('div', 'PAUSE', { className: 'projection-pause', role: 'status' }));
+    } else if (!paused) watermark?.remove();
     if (!projectionSizer) {
         projectionSizer = new ResizeObserver(fitLiveQuestion);
         projectionSizer.observe(content);
@@ -881,8 +895,7 @@ function drawCorrection(data) {
         return;
     }
     content.append(element('h2', 'Correction ' + data.correction_number + ' / ' + data.total));
-    if (mode === 'screen') projectedQuestion(data.correction, data.correction.correct);
-    else content.append(element('p', 'Bonne réponse : ' + data.correction.correct.map(answerLetter).join(', ')));
+    content.append(element('p', 'Bonne réponse : ' + data.correction.correct.map(answerLetter).join(', ')));
     content.append(correctionReview(data.review));
     if (mode === 'host' && data.results) {
         const details = element('details');
@@ -938,13 +951,18 @@ function draw(data) {
     if (key !== view) {
         view = key;
         refreshHandset = null;
-        const liveProjection = mode === 'screen' && data.status === 'running';
-        content.classList.toggle('live-question', liveProjection);
-        content.replaceChildren();
-        if (liveProjection) {
-            drawLiveQuestion(data.question);
-            return;
+        if (mode === 'screen') {
+            if (data.status === 'running') {
+                drawFittedQuestion(data.question, [], data.paused);
+                return;
+            }
+            if (data.status === 'finished' && data.correction) {
+                drawFittedQuestion(data.correction, data.correction.correct);
+                return;
+            }
         }
+        content.classList.remove('live-question');
+        content.replaceChildren();
         if (mode === 'play') {
             drawHandset(data);
             if (data.status === 'finished') active = false;

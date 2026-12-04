@@ -262,6 +262,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .projection-page .projected-options { display: grid; gap: .32em; margin: .45em 0; }
 .projection-page .projected-options li { margin: 0; padding: .32em .55em; }
 .projection-page #content.live-question {
+    position: relative;
     display: flex;
     align-items: center;
     height: 100dvh;
@@ -269,7 +270,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .projection-page #notice:has(+ .live-question) {
     position: fixed;
-    z-index: 1;
+    z-index: 2;
     inset: auto .75rem .75rem;
 }
 .live-question-frame {
@@ -280,6 +281,30 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .live-question-frame h2 { margin: 0 0 .42em; font-size: 1.24em; }
 .live-question-frame .projected-options { margin: 0; }
 .live-question-frame .projected-options li { white-space: pre-line; }
+.projection-pause {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-14deg);
+    color: rgb(251 191 36 / .42);
+    font-size: clamp(1.75rem, 20vmin, 14rem);
+    font-weight: 900;
+    letter-spacing: .08em;
+    line-height: 1;
+    pointer-events: none;
+}
+.projection-page .projection-navigation {
+    position: absolute;
+    z-index: 1;
+    inset: auto .5rem .5rem;
+    margin: 0;
+    padding: .3rem;
+    background: #0f172a;
+    opacity: 0;
+    font-size: 1rem;
+}
+.projection-navigation:is(:hover, :focus-within) { opacity: 1; }
 .projection-page .lobby-projection { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .projection-page .qr { width: min(100%, 22vw); }
 .projection-page .qr :is(canvas, svg) { display: block; width: 100%; height: auto; }
