@@ -735,9 +735,7 @@ function fitLiveQuestion() {
     if (!content.classList.contains('live-question')) return;
     const question = content.firstElementChild;
     const style = getComputedStyle(content);
-    let height = content.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    const clock = content.querySelector('.projection-timer');
-    if (clock) height -= clock.getBoundingClientRect().height + parseFloat(style.rowGap);
+    const height = content.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
     if (height <= 0) return;
 
     let lower = 1;

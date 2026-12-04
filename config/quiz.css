@@ -262,26 +262,32 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .projection-page .projected-options { display: grid; gap: .32em; margin: .45em 0; }
 .projection-page .projected-options li { margin: 0; padding: .32em .55em; }
 .projection-page #content.live-question {
+    --projection-margin: clamp(.5rem, 2.25vmin, 2rem);
     position: relative;
     display: flex;
     align-items: center;
     height: 100dvh;
-    padding: clamp(.5rem, 2.25vmin, 2rem);
-}
-.projection-page #content.live-question:has(> .projection-timer) {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    row-gap: clamp(.25rem, 1vmin, .65rem);
+    padding: var(--projection-margin);
 }
 .projection-page .live-question:has(> .projection-timer) .live-question-frame {
-    grid-area: 2 / 1;
+    position: relative;
+    z-index: 1;
+}
+.projection-page .live-question:has(> .projection-timer) h2 {
+    text-shadow: 0 0 .1em #182235, 0 0 .18em #182235;
 }
 .projection-page .live-question > .projection-timer {
-    grid-area: 1 / 1;
-    justify-self: end;
-    padding: .18em .42em;
+    position: absolute;
+    inset-block-start: var(--projection-margin);
+    inset-inline-end: var(--projection-margin);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    opacity: .58;
+    pointer-events: none;
     font-size: clamp(1.1rem, 3.2vmin, 2.25rem);
 }
+.projection-page .projection-timer:not([data-level=normal]) { opacity: .82; }
 .projection-page #notice:has(+ .live-question) {
     position: fixed;
     z-index: 2;
