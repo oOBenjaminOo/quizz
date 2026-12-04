@@ -2,6 +2,8 @@
 
 ## Sur la branche main
 
+- Pendant une séance, la projection affiche uniquement la question et ses choix de réponse. Le texte s’adapte à la fenêtre et garde une marge sur les bords.
+
 - Tuiles utilisateurs allégées. Les permissions attribuées se consultent dans le formulaire de modification.
 
 - Regroupement des permissions par thème dans l’administration des utilisateurs.

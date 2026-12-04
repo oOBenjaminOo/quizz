@@ -257,10 +257,29 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .projection-page h1 { margin-bottom: .35em; font-size: clamp(1.4rem, 3.1vw, 4rem); }
 .projection-page h2 { margin: .55em 0; font-size: clamp(1.65rem, 3.6vw, 4.65rem); line-height: 1.16; }
 .projection-page h3 { font-size: 1.1em; }
-.projection-page .question-progress, .projection-page #count { font-size: .75em; }
+.projection-page .question-progress { font-size: .75em; }
 .projection-page .quiz-clock { font-size: clamp(1.6rem, 5vw, 5.25rem); }
 .projection-page .projected-options { display: grid; gap: .32em; margin: .45em 0; }
 .projection-page .projected-options li { margin: 0; padding: .32em .55em; }
+.projection-page #content.live-question {
+    display: flex;
+    align-items: center;
+    height: 100dvh;
+    padding: clamp(.5rem, 2.25vmin, 2rem);
+}
+.projection-page #notice:has(+ .live-question) {
+    position: fixed;
+    z-index: 1;
+    inset: auto .75rem .75rem;
+}
+.live-question-frame {
+    width: 100%;
+    min-width: 0;
+    font-size: var(--question-font-size, 1rem);
+}
+.live-question-frame h2 { margin: 0 0 .42em; font-size: 1.24em; }
+.live-question-frame .projected-options { margin: 0; }
+.live-question-frame .projected-options li { white-space: pre-line; }
 .projection-page .lobby-projection { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .projection-page .qr { width: min(100%, 22vw); }
 .projection-page .qr :is(canvas, svg) { display: block; width: 100%; height: auto; }

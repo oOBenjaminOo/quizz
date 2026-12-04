@@ -18,6 +18,7 @@ let commandVersion = 0;
 let commandPending = false;
 let busy = false;
 let historyRequest = 0;
+let projectionSizer;
 
 function element(tag, text = '', attributes = {}) {
     const node = document.createElement(tag);
@@ -725,6 +726,35 @@ function projectedQuestion(question, correct = [], target = content) {
     target.append(element('h2', question.text), options);
 }
 
+function fitLiveQuestion() {
+    if (!content.classList.contains('live-question')) return;
+    const question = content.firstElementChild;
+    const style = getComputedStyle(content);
+    const height = content.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    if (height <= 0) return;
+
+    let lower = 1;
+    let upper = Math.floor(height);
+    while (lower < upper) {
+        const size = Math.ceil((lower + upper) / 2);
+        question.style.setProperty('--question-font-size', size + 'px');
+        if (question.getBoundingClientRect().height <= height) lower = size;
+        else upper = size - 1;
+    }
+    question.style.setProperty('--question-font-size', lower + 'px');
+}
+
+function drawLiveQuestion(question) {
+    const frame = element('div', '', { className: 'live-question-frame' });
+    projectedQuestion(question, [], frame);
+    content.append(frame);
+    if (!projectionSizer) {
+        projectionSizer = new ResizeObserver(fitLiveQuestion);
+        projectionSizer.observe(content);
+    }
+    fitLiveQuestion();
+}
+
 function drawHandset(data) {
     const handset = element('div', '', { className: 'handset' });
     const display = element('div', '', { className: 'handset-screen' });
@@ -908,7 +938,13 @@ function draw(data) {
     if (key !== view) {
         view = key;
         refreshHandset = null;
+        const liveProjection = mode === 'screen' && data.status === 'running';
+        content.classList.toggle('live-question', liveProjection);
         content.replaceChildren();
+        if (liveProjection) {
+            drawLiveQuestion(data.question);
+            return;
+        }
         if (mode === 'play') {
             drawHandset(data);
             if (data.status === 'finished') active = false;
@@ -944,28 +980,22 @@ function draw(data) {
             lobby.append(lobbyIntro, lobbyCodes);
             content.append(lobby);
         } else if (data.status === 'running') {
-            if (mode === 'screen') projectedQuestion(data.question);
-            else {
-                const next = commandButton(data.number === data.total ? 'Terminer les réponses' : 'Question suivante',
-                    'next-question', { number: data.number });
-                next.id = 'next-question';
-                const pause = commandButton(data.paused ? 'Reprendre' : 'Mettre en pause', data.paused ? 'resume' : 'pause',
-                    { number: data.number });
-                const actions = element('div', '', { className: 'session-actions' });
-                actions.append(pause, next);
-                const responseHeading = element('h2', 'Réponses des participants', { id: 'response-roster-heading' });
-                const responses = element('ul', '', { id: 'response-roster', className: 'roster response-roster' });
-                responses.setAttribute('aria-labelledby', responseHeading.id);
-                content.append(actions, responseHeading, responses);
-            }
+            const next = commandButton(data.number === data.total ? 'Terminer les réponses' : 'Question suivante',
+                'next-question', { number: data.number });
+            next.id = 'next-question';
+            const pause = commandButton(data.paused ? 'Reprendre' : 'Mettre en pause', data.paused ? 'resume' : 'pause',
+                { number: data.number });
+            const actions = element('div', '', { className: 'session-actions' });
+            actions.append(pause, next);
+            const responseHeading = element('h2', 'Réponses des participants', { id: 'response-roster-heading' });
+            const responses = element('ul', '', { id: 'response-roster', className: 'roster response-roster' });
+            responses.setAttribute('aria-labelledby', responseHeading.id);
+            content.append(actions, responseHeading, responses);
         } else {
             drawCorrection(data);
         }
-        if (data.status === 'running' && mode === 'screen') content.append(element('p', '', { id: 'count' }));
     }
     const joined = Number(data.counts.joined);
-    const count = document.querySelector('#count');
-    if (count) count.textContent = data.counts.answered + ' / ' + joined + ' réponses';
     const responseRoster = document.querySelector('#response-roster');
     if (responseRoster) updateResponseRoster(responseRoster, data.response_roster ?? []);
     const rosterHeading = document.querySelector('#roster-heading');
