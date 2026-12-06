@@ -277,17 +277,42 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     text-shadow: 0 0 .1em #182235, 0 0 .18em #182235;
 }
 .projection-page .live-question > .projection-timer {
+    --dial-color: #9af77a;
+    --dial-sweep: 0deg;
+    --dial-size: clamp(3.25rem, 11vmin, 8rem);
     position: absolute;
     inset-block-start: calc(var(--projection-margin) + .4rem);
     inset-inline-end: calc(var(--projection-margin) + .6rem);
+    width: var(--dial-size);
+    aspect-ratio: 1;
     padding: 0;
-    border: 0;
-    background: transparent;
-    opacity: .58;
+    border: 1px solid #c9d3e2;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 42% 23%, #334256 0%, #131d2b 59%, #080f1b 66%, transparent 67%),
+        conic-gradient(from 25deg, #e1e9f4, #66778d 95deg, #c0cede 176deg, #536477 264deg, #e1e9f4);
+    box-shadow: inset 0 0 .28rem #e3edff55, 0 .16rem .45rem #080c18a6;
+    color: var(--dial-color);
+    opacity: .83;
     pointer-events: none;
-    font-size: clamp(1.1rem, 3.2vmin, 2.25rem);
+    font-size: calc(var(--dial-size) * .32);
+    letter-spacing: -.06em;
 }
-.projection-page .projection-timer:not([data-level=normal]) { opacity: .82; }
+.projection-timer::before {
+    content: "";
+    position: absolute;
+    inset: 9%;
+    border-radius: 50%;
+    background: conic-gradient(var(--dial-color) var(--dial-sweep), #66778b66 0deg);
+    mask-image: repeating-conic-gradient(#000 0deg 4deg, transparent 4deg 6deg),
+        radial-gradient(farthest-side, transparent 76%, #000 77%);
+    mask-composite: intersect;
+}
+.projection-timer-value { z-index: 1; }
+.projection-timer-value.long { font-size: .65em; }
+.projection-timer:is([data-dial-level="caution"], [data-dial-level="paused"]) { --dial-color: #f5e56b; }
+.projection-timer[data-dial-level="warning"] { --dial-color: #ffad60; }
+.projection-timer[data-dial-level="critical"] { --dial-color: #ff767d; }
 .projection-page #notice:has(+ .live-question) {
     position: fixed;
     z-index: 2;

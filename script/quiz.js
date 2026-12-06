@@ -757,7 +757,7 @@ function fitLiveQuestion() {
     question.style.setProperty('--question-font-size', lower + 'px');
 }
 
-function drawFittedQuestion(question, { correct = [], review = [], paused = false, timed = false } = {}) {
+function drawFittedQuestion(question, { correct = [], review = [], paused = false, duration = null } = {}) {
     let frame = content.querySelector('.live-question-frame');
     if (!frame) {
         frame = element('div', '', { className: 'live-question-frame' });
@@ -766,14 +766,11 @@ function drawFittedQuestion(question, { correct = [], review = [], paused = fals
     frame.replaceChildren();
     projectedQuestion(question, correct, frame);
     if (review.length) frame.append(correctionReview(review));
-    if (timed) frame.append(element('p', '', { className: 'projection-response-count', role: 'status' }));
+    if (duration !== null) frame.append(element('p', '', { className: 'projection-response-count', role: 'status' }));
     content.classList.add('live-question');
     const clock = content.querySelector('.projection-timer');
-    if (timed && !clock) {
-        const timer = createClock();
-        timer.classList.add('projection-timer');
-        content.append(timer);
-    } else if (!timed) clock?.remove();
+    if (duration !== null && !clock) content.append(createClock(duration));
+    else if (duration === null) clock?.remove();
     const watermark = content.querySelector('.projection-pause');
     if (paused && !watermark) {
         content.append(element('div', 'PAUSE', { className: 'projection-pause', role: 'status' }));
@@ -970,7 +967,7 @@ function draw(data) {
         refreshHandset = null;
         if (mode === 'screen') {
             if (data.status === 'running') {
-                drawFittedQuestion(data.question, { paused: data.paused, timed: true });
+                drawFittedQuestion(data.question, { paused: data.paused, duration: data.seconds });
                 updateProjectionResponseCount(data.counts);
                 return;
             }
@@ -1104,10 +1101,15 @@ else {
     active = true;
     poll();
 }
-function createClock() {
+function createClock(duration = null) {
     const clock = element('div', '', { id: 'clock', className: 'quiz-clock' });
     clock.setAttribute('role', 'timer');
     clock.setAttribute('aria-label', 'Temps restant');
+    if (duration !== null) {
+        clock.classList.add('projection-timer');
+        clock.dataset.duration = String(duration);
+        clock.append(element('span', '', { className: duration > 99 ? 'projection-timer-value long' : 'projection-timer-value' }));
+    }
     updateClock(clock);
     return clock;
 }
@@ -1116,9 +1118,21 @@ function updateClock(clock) {
     const remaining = pausedSeconds ?? Math.max(0, Math.ceil((clockEnds - performance.now()) / 1000));
     const minutes = String(Math.floor(remaining / 60)).padStart(2, '0');
     const seconds = String(remaining % 60).padStart(2, '0');
-    const value = minutes + ':' + seconds;
-    if (clock.textContent !== value) clock.textContent = value;
-    clock.dataset.level = pausedSeconds !== null ? 'paused' : remaining <= 5 ? 'critical' : remaining <= 15 ? 'warning' : 'normal';
+    const timecode = minutes + ':' + seconds;
+    if (clock.dataset.duration) {
+        const duration = Number(clock.dataset.duration);
+        const fraction = Math.min(1, remaining / Math.max(1, duration));
+        const value = duration > 99 ? timecode : String(remaining).padStart(2, '0');
+        if (clock.firstElementChild.textContent !== value) {
+            clock.firstElementChild.textContent = value;
+            clock.style.setProperty('--dial-sweep', Math.ceil(fraction * 60) * 6 + 'deg');
+        }
+        clock.dataset.dialLevel = pausedSeconds !== null ? 'paused' : remaining <= 5 || fraction <= .25 ? 'critical'
+            : fraction <= .5 ? 'warning' : fraction <= .75 ? 'caution' : 'normal';
+    } else {
+        if (clock.textContent !== timecode) clock.textContent = timecode;
+        clock.dataset.level = pausedSeconds !== null ? 'paused' : remaining <= 5 ? 'critical' : remaining <= 15 ? 'warning' : 'normal';
+    }
     return remaining;
 }
 

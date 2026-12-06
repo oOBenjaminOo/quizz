@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sur la branche main
+- Minuteur circulaire en projection, avec un anneau segmenté et un décompte central qui suivent la durée de la question.
 
 - Examens blancs SSIAP 1, 2 et 3 avec une question garantie par thème non vide et affichage des limites de la banque sélectionnée.
 - Projection adaptative avec le compte à rebours en filigrane et le compteur de participants ayant répondu sous les propositions.
