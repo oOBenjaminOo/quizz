@@ -1029,16 +1029,24 @@ function draw(data) {
         if (data.status === 'waiting') {
             const lobbyIntro = element('div', '', { className: 'lobby-intro' });
             lobbyIntro.append(element('h2', 'Salle d’attente'));
-            if (mode === 'screen') lobbyIntro.append(projectionQr());
-            lobbyIntro.append(element('p', 'Code de séance · ' + code));
-            if (mode === 'host') {
+            if (mode === 'screen') {
+                const sessionCode = element('p', 'Code de séance', { className: 'projection-session-code' });
+                sessionCode.append(element('strong', code));
+                lobbyIntro.append(sessionCode, projectionQr(), element('p',
+                    'Scannez le QR code ou saisissez le code de séance. Demandez votre code participant à l’animateur.',
+                    { className: 'projection-join-help' }));
+            } else {
+                lobbyIntro.append(element('p', 'Code de séance · ' + code));
                 const start = commandButton('Démarrer', 'start');
                 start.id = 'start';
                 lobbyIntro.append(start, element('p', data.seconds + ' s par question'));
             }
             const lobbyCodes = element('div', '', { className: 'lobby-codes' });
-            lobbyCodes.append(element('h3', mode === 'screen' ? 'Participants' : 'Codes participants', { id: 'roster-heading' }),
-                element('ul', '', { id: 'roster', className: 'roster' }));
+            lobbyCodes.append(element('h3', mode === 'screen' ? 'Participants' : 'Codes participants', { id: 'roster-heading' }));
+            if (mode === 'host') {
+                lobbyCodes.append(element('p', 'Communiquez à chaque participant le code affiché à côté de son nom.'));
+            }
+            lobbyCodes.append(element('ul', '', { id: 'roster', className: 'roster' }));
             const lobby = element('div', '', { className: mode === 'screen' ? 'lobby-projection' : 'lobby-host' });
             lobby.append(lobbyIntro, lobbyCodes);
             content.append(lobby);
@@ -1079,7 +1087,9 @@ function draw(data) {
                 const connected = Number(p.connected) === 1;
                 const row = element('li', '', { className: connected ? 'participant-positive' : 'participant-negative' });
                 row.append(element('strong', p.display_name));
-                if (p.display_code) row.append(element('span', p.display_code, { className: 'participant-code' }));
+                if (mode === 'host' && p.display_code) {
+                    row.append(element('span', p.display_code, { className: 'participant-code' }));
+                }
                 row.append(element('small', connected ? 'Connecté' : 'En attente'));
                 if (mode === 'host' && p.joined_at) row.append(recoveryButton(p));
                 return row;
