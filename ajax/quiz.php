@@ -13,7 +13,7 @@ try {
     }
     $input = json_decode(file_get_contents('php://input'), true, 64, JSON_THROW_ON_ERROR);
     $action = $input['action'] ?? '';
-    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'site-bank-themes', 'ssiap-bank-limits', 'create', 'host', 'screen', 'start', 'pause', 'resume', 'delete-session', 'next-question', 'correction'];
+    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'site-bank-themes', 'ssiap-bank-limits', 'create', 'host', 'screen', 'start', 'pause', 'resume', 'reissue-invite', 'delete-session', 'next-question', 'correction'];
     $history = in_array($action, ['history-list', 'history-session', 'history-question'], true);
     $permission = match (true) {
         $history => 'quizz.animate',
@@ -255,9 +255,22 @@ try {
         return;
     }
 
-    $code = strtoupper(trim((string) ($input['code'] ?? '')));
-    if (!preg_match('/^[A-F0-9]{12}$/D', $code) || !in_array($action, ['host', 'screen', 'start', 'join', 'state', 'answer', 'pause', 'resume', 'delete-session', 'next-question', 'correction'], true)) {
+    $code = is_string($input['code'] ?? null) ? strtoupper(trim($input['code'])) : '';
+    if (!preg_match('/^[A-F0-9]{12}$/D', $code) || !in_array($action, ['host', 'screen', 'start', 'join', 'state', 'answer', 'pause', 'resume', 'reissue-invite', 'delete-session', 'next-question', 'correction'], true)) {
         throw new DomainException('Code de séance invalide.');
+    }
+    if ($action === 'join') {
+        $invite = is_string($input['invite'] ?? null) ? strtoupper(trim($input['invite'])) : '';
+        if (!preg_match('/^(?:[0-9]{6}|[A-F0-9]{12})$/D', $invite)) {
+            throw new DomainException('Code individuel invalide ou expiré.');
+        }
+        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $joinIpKey = hash('sha256', "join-ip:$ip");
+        $joinSessionKey = hash('sha256', "join-session-ip:$code:$ip");
+        if (!quiz_attempts_available($db, $joinIpKey, 240) || !quiz_attempts_available($db, $joinSessionKey, 120)) {
+            http_response_code(429);
+            throw new DomainException('Trop de tentatives. Réessayez dans quelques minutes.');
+        }
     }
     $db->beginTransaction();
     $session = quiz_query($db, 'SELECT * FROM sessions WHERE public_code=? FOR UPDATE', [$code])->fetch();
@@ -266,6 +279,10 @@ try {
         ? ($own && $hasPermission) || ($session && !$own && $deleteOthers && $session['status'] === 'finished')
         : $owner === null || $own;
     if (!$session || !$allowed) {
+        if ($action === 'join') {
+            $db->rollBack();
+            quiz_record_attempt($db, $joinIpKey);
+        }
         http_response_code(404);
         throw new DomainException('Séance introuvable.');
     }
@@ -278,17 +295,38 @@ try {
         echo '{}';
         return;
     }
-    $number = (int) $session['question_number'];
-    $questions = json_decode($session['questions'], true, 64, JSON_THROW_ON_ERROR);
+    if ($action === 'reissue-invite') {
+        $participantId = filter_var($input['participant_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$participantId || $session['status'] === 'finished'
+            || !quiz_query($db, 'SELECT id FROM participants WHERE session_id=? AND id=? AND joined_at IS NOT NULL',
+                [$id, $participantId])->fetchColumn()) {
+            throw new DomainException('Ce participant ne peut pas recevoir un nouveau code.');
+        }
+        // Keep the seat and answers. Recovery codes are sent only to the session owner.
+        $used = array_fill_keys(quiz_query($db, 'SELECT display_code FROM participants
+            WHERE session_id=? AND display_code IS NOT NULL', [$id])->fetchAll(PDO::FETCH_COLUMN), true);
+        $newCode = quiz_new_display_code($used);
+        quiz_query($db, 'UPDATE participants SET display_code=?,access_code_hash=UNHEX(SHA2(?,256)),browser_token_hash=NULL
+            WHERE session_id=? AND id=?', [$newCode, quiz_code(), $id, $participantId]);
+        $db->commit();
+        echo json_encode(['invite' => $newCode], JSON_THROW_ON_ERROR);
+        return;
+    }
     $participant = null;
     $cookie = 'quiz_' . $code;
-
     if ($action === 'join') {
-        $invite = strtoupper(trim((string) ($input['invite'] ?? '')));
-        $participant = quiz_query($db, 'SELECT id,joined_at FROM participants WHERE session_id=? AND (display_code=? OR access_code_hash=UNHEX(SHA2(?,256)))',
+        if (!quiz_attempts_available($db, $joinSessionKey, 120)) {
+            http_response_code(429);
+            throw new DomainException('Trop de tentatives. Réessayez dans quelques minutes.');
+        }
+        $participant = quiz_query($db, 'SELECT id,joined_at FROM participants WHERE session_id=? AND browser_token_hash IS NULL
+            AND (display_code=? OR (joined_at IS NULL AND access_code_hash=UNHEX(SHA2(?,256))))',
             [$id, $invite, $invite])->fetch();
-        if (!$participant || ($session['status'] !== 'waiting' && !$participant['joined_at'])) {
-            throw new DomainException('Code individuel invalide ou séance déjà lancée.');
+        if (!$participant || $session['status'] === 'finished' || ($session['status'] !== 'waiting' && !$participant['joined_at'])) {
+            quiz_record_attempt($db, $joinIpKey);
+            quiz_record_attempt($db, $joinSessionKey);
+            $db->commit();
+            throw new DomainException('Code individuel invalide ou expiré. Demandez un nouveau code à l’animateur.');
         }
         $token = bin2hex(random_bytes(32));
         quiz_query($db, 'UPDATE participants SET browser_token_hash=UNHEX(SHA2(?,256)), joined_at=COALESCE(joined_at,UTC_TIMESTAMP(6)) WHERE session_id=? AND id=?',
@@ -320,6 +358,8 @@ try {
         }
     }
 
+    $number = (int) $session['question_number'];
+    $questions = json_decode($session['questions'], true, 64, JSON_THROW_ON_ERROR);
     $count = quiz_count($db, $id, $number);
     $paused = $session['paused_remaining_us'] !== null;
     $remaining = quiz_remaining($session);
@@ -335,7 +375,8 @@ try {
         $action = $owner === null ? 'state' : ($action === 'screen' ? 'screen' : 'host');
     }
     if ($action === 'start') {
-        if ($session['status'] !== 'waiting' || (int) $count['joined'] === 0) {
+        if ($session['status'] !== 'waiting' || !quiz_query($db, 'SELECT 1 FROM participants
+            WHERE session_id=? AND browser_token_hash IS NOT NULL LIMIT 1', [$id])->fetchColumn()) {
             throw new DomainException('Attendez qu’au moins un participant rejoigne la séance.');
         }
         quiz_query($db, "UPDATE sessions SET status='running' WHERE id=?", [$id]);
@@ -404,7 +445,7 @@ try {
             $output['question'] = $questions[$number - 1];
             unset($output['question']['correct']);
         } elseif (in_array($action, ['host', 'start', 'pause', 'resume', 'next-question'], true)) {
-            $output['response_roster'] = quiz_query($db, 'SELECT p.display_name, (a.participant_id IS NOT NULL) AS answered
+            $output['response_roster'] = quiz_query($db, 'SELECT p.id, p.display_name, (a.participant_id IS NOT NULL) AS answered
                 FROM participants p LEFT JOIN answers a ON a.session_id=p.session_id AND a.participant_id=p.id
                     AND a.question_number=?
                 WHERE p.session_id=? AND p.joined_at IS NOT NULL ORDER BY p.id', [$number, $id])->fetchAll();
@@ -412,7 +453,10 @@ try {
     }
     if (($action === 'host' || $action === 'screen') && $session['status'] === 'waiting') {
         quiz_assign_display_codes($db, $id);
-        $output['roster'] = quiz_query($db, 'SELECT display_name, joined_at, display_code FROM participants WHERE session_id=? ORDER BY id', [$id])->fetchAll();
+        $output['roster'] = quiz_query($db, 'SELECT id,display_name,joined_at,
+            CASE WHEN ?=1 AND joined_at IS NULL THEN display_code END AS display_code,
+            (browser_token_hash IS NOT NULL) AS connected FROM participants WHERE session_id=? ORDER BY id',
+            [(int) ($action === 'host'), $id])->fetchAll();
     }
     if ($participant) {
         $output['name'] = $participant['display_name'];

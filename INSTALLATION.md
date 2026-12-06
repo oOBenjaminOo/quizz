@@ -5,7 +5,7 @@ Le dossier `Quizz/` est une application PHP utilisable à la racine d’un site 
 ## Installation
 
 1. Préparez PHP 8.1 ou supérieur avec PDO MySQL, mbstring, GD pour les logos ainsi que zip, SimpleXML et OpenSSL pour les banques SSIAP, ainsi qu’un serveur MariaDB et un site HTTPS. Si le HTTPS se termine sur un proxy de confiance, exposez la variable d’environnement PHP `QUIZZ_HTTPS=1` sur ce site.
-2. Copiez le dossier `Quizz/` dans la racine web. Sur Ubuntu avec Apache exécuté par `www-data`, préparez un dossier de configuration hors racine web et un code d’installation :
+2. Extrayez l’archive de Quizz dans la racine web. Pour déployer depuis un clone, utilisez un export tel que `git archive` pour laisser `.git` hors de la racine web. Sur Ubuntu avec Apache exécuté par `www-data`, préparez un dossier de configuration hors racine web et un code d’installation :
 
    ```sh
    sudo install -d -o www-data -g www-data -m 0700 /etc/quizz-standalone
@@ -19,6 +19,19 @@ Le dossier `Quizz/` est une application PHP utilisable à la racine d’un site 
 4. Connectez-vous avec le premier compte et ouvrez **Administration > Utilisateurs**. Vous pouvez créer les autres comptes, leur attribuer des permissions, changer leurs mots de passe et les désactiver. Une fois l’installation validée, supprimez le fichier `setup.token`. La présence de `config.json` ferme déjà l’installateur.
 5. Si les participants accèdent à Quizz via un autre nom DNS, renseignez l’URL HTTPS de cette instance dans **Administration > Adresse publique**.
 
+## Apache et reverse proxy
+
+Laissez la configuration et la clé SSIAP hors de la racine web. Le fichier `.htaccess` interdit le listing et l’accès à `.git`, aux scripts SQL et à plusieurs fichiers sensibles. Si le vhost ignore ce fichier, appliquez ces protections directement dans la configuration Apache.
+
+Si NPM Plus termine le HTTPS, configurez le vhost dédié avec `QUIZZ_HTTPS=1` et activez `mod_remoteip`. Vérifiez que le proxy transmet l’adresse cliente réelle dans `X-Forwarded-For`. Exemple de directives dans le vhost, en remplaçant l’adresse d’exemple par l’adresse source exacte du proxy vue par Apache.
+
+```apache
+RemoteIPHeader X-Forwarded-For
+RemoteIPInternalProxy 192.0.2.10
+```
+
+Avec plusieurs proxys, déclarez les seuls intermédiaires connus. Laissez Apache ignorer les en-têtes de transfert fournis directement par les clients. Vérifiez ensuite que les accès issus de deux réseaux clients différents arrivent dans les journaux Apache avec deux adresses différentes. Quizz utilise l’adresse cliente calculée par Apache et un compteur par compte pour la connexion.
+
 ## Questionnaires
 
 Un questionnaire public est visible et utilisable par tous les animateurs. Si la protection est activée, seuls l’auteur et les animateurs habilités à tout gérer peuvent le modifier ou le supprimer. Sans protection, tous les animateurs peuvent le modifier ou le supprimer. Un questionnaire privé est réservé à son auteur et aux personnes qui cumulent l’animation et la gestion de tous les questionnaires. L’auteur et ces gestionnaires peuvent changer la visibilité. La suppression conserve les séances passées, qui utilisent leur propre copie des questions.
@@ -31,9 +44,15 @@ Appliquez les migrations selon les fonctionnalités déjà installées. Importez
 
 Pour activer les séances d’examen blanc sur une instance existante, importez ensuite `ops/008-exam-sessions.sql`. Une installation neuve crée directement ces tables à partir de `ops/schema.sql`.
 
+Avant de déployer le correctif de sécurité, importez [la migration 013](ops/013-security.sql) après la migration 012. La première ouverture après la mise à jour demandera aux animateurs et administrateurs de se reconnecter. Les participants déjà connectés conservent leur boîtier.
+
+## Reconnexion d’un participant
+
+La projection affiche le QR code, le code de séance et l’état des participants. L’animateur communique chaque code individuel en privé. Après la première connexion, ce code disparaît de la salle d’attente animateur. Le même navigateur peut rouvrir le lien de la séance avec son cookie. En cas de changement d’appareil, l’animateur peut utiliser **Nouveau code** à côté du participant dans la salle d’attente ou pendant la séance. Communiquez ce code au participant en privé. La réémission coupe l’accès de l’ancien appareil et conserve les réponses déjà enregistrées.
+
 ## Examens blancs SSIAP
 
-Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration → Gestion des banques de questions**. Le dépôt conserve chaque fichier tel quel. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
+Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration → Gestion des banques de questions**. Le dépôt valide le classeur avant de conserver le fichier original. Installez la clé avant le premier import `.xlsxs`. Les classeurs sont limités à 2 Mo à l’envoi, 32 Mo après décompression et 512 ressources internes. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
 
 Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le niveau, la banque et le nombre de questions. Les valeurs par défaut sont de 30 pour le SSIAP 1 et de 40 pour les SSIAP 2 et 3. La banque doit comporter neuf feuilles dans l’ordre du barème SSIAP. Le nombre minimal correspond aux thèmes qui contiennent des questions complètes, soit neuf lorsque tous les onglets sont renseignés. Le formulaire affiche ce minimum et le maximum disponible pour la banque sélectionnée.
 

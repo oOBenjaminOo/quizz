@@ -159,6 +159,17 @@ function quiz_qr_config(PDO $db): array
         ?: ['logo_id' => 'default', 'logo_size' => 22];
 }
 
+function quiz_new_display_code(array $used): string
+{
+    if (count($used) >= 900000) {
+        throw new DomainException('Il n’y a plus de code participant disponible pour cette séance.');
+    }
+    do {
+        $code = (string) random_int(100000, 999999);
+    } while (isset($used[$code]));
+    return $code;
+}
+
 function quiz_assign_display_codes(PDO $db, int $sessionId): void
 {
     $participants = quiz_query($db, 'SELECT id,display_code FROM participants WHERE session_id=?', [$sessionId])->fetchAll();
@@ -167,9 +178,7 @@ function quiz_assign_display_codes(PDO $db, int $sessionId): void
         if ($participant['display_code'] !== null) {
             continue;
         }
-        do {
-            $code = (string) random_int(100000, 999999);
-        } while (isset($used[$code]));
+        $code = quiz_new_display_code($used);
         $used[$code] = true;
         quiz_query($db, 'UPDATE participants SET display_code=? WHERE session_id=? AND id=?',
             [$code, $sessionId, $participant['id']]);

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Sur la branche main
+
+- Les codes participants sont à usage unique et seuls les animateurs de la séance peuvent les consulter. L’animateur peut réémettre un code privé et révoquer l’ancien appareil tout en conservant les réponses.
+- Limitation des tentatives de connexion et d’entrée participant. Configuration du proxy documentée pour préserver l’adresse cliente.
+- Révocation des sessions des comptes lors d’un changement de mot de passe ou de statut. Appliquez la [migration 013](ops/013-security.sql) avant la mise à jour. Une reconnexion des comptes est requise.
+- Blocage HTTP des fichiers internes de Git et contrôle de la taille décompressée des banques Excel avant analyse.
 - Le chronomètre de la salle animateur utilise le même cadran circulaire segmenté que la projection.
 - Le chronomètre des télécommandes reprend les mêmes couleurs proportionnelles que la projection.
 - Cadran de projection décalé à gauche et affiché en surimpression. Le chiffre et l’anneau passent au jaune, à l’orange et au rouge à 75 %, 50 % et 25 % de temps restant.

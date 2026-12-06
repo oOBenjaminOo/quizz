@@ -684,6 +684,7 @@ function beep() {
 
 function showJoin() {
     active = false;
+    view = '';
     const form = element('form');
     const session = element('input', '', { value: code, required: true, maxLength: 12, autocomplete: 'off' });
     const invite = element('input', '', {
@@ -698,7 +699,9 @@ function showJoin() {
     content.replaceChildren(element('h1', 'Rejoindre un quiz'), form);
     formSubmit(form, async () => {
         unlockSound();
-        code = session.value.trim().toUpperCase();
+        const nextCode = session.value.trim().toUpperCase();
+        if (nextCode !== code) questionNumber = 0;
+        code = nextCode;
         await api('join', { invite: invite.value });
         history.replaceState(null, '', '?mode=play&code=' + encodeURIComponent(code));
         active = true;
@@ -941,6 +944,31 @@ function correctionReview(answers) {
     return review;
 }
 
+function recoveryButton(participant) {
+    return button('Nouveau code', async event => {
+        if (!window.confirm('Remplacer le code de ' + participant.display_name + ' et déconnecter son ancien appareil ?')) return;
+        const control = event.currentTarget;
+        control.disabled = true;
+        try {
+            const result = await api('reissue-invite', { participant_id: participant.id });
+            const dialog = element('dialog', '', { className: 'session-dialog' });
+            const title = element('h2', 'Nouveau code de ' + participant.display_name, { id: 'participant-recovery-title' });
+            const action = element('p');
+            action.append(button('Fermer', () => dialog.close()));
+            dialog.setAttribute('aria-labelledby', title.id);
+            dialog.append(title, element('p', 'Communiquez ce code uniquement au participant.'),
+                element('strong', result.invite, { className: 'participant-code' }), action);
+            dialog.addEventListener('close', () => dialog.remove(), { once: true });
+            document.body.append(dialog);
+            dialog.showModal();
+        } catch (error) {
+            announce(error.message);
+        } finally {
+            control.disabled = false;
+        }
+    });
+}
+
 function updateResponseRoster(list, participants) {
     const status = JSON.stringify(participants);
     if (list.dataset.status === status) return;
@@ -949,7 +977,8 @@ function updateResponseRoster(list, participants) {
         const answered = Number(participant.answered) === 1;
         const row = element('li', '', { className: answered ? 'participant-positive' : 'participant-neutral' });
         row.append(element('strong', participant.display_name),
-            element('small', answered ? 'Réponse enregistrée' : 'En attente de réponse'));
+            element('small', answered ? 'Réponse enregistrée' : 'En attente de réponse'),
+            recoveryButton(participant));
         return row;
     }));
 }
@@ -1008,7 +1037,8 @@ function draw(data) {
                 lobbyIntro.append(start, element('p', data.seconds + ' s par question'));
             }
             const lobbyCodes = element('div', '', { className: 'lobby-codes' });
-            lobbyCodes.append(element('h3', 'Codes participants', { id: 'roster-heading' }), element('ul', '', { id: 'roster', className: 'roster' }));
+            lobbyCodes.append(element('h3', mode === 'screen' ? 'Participants' : 'Codes participants', { id: 'roster-heading' }),
+                element('ul', '', { id: 'roster', className: 'roster' }));
             const lobby = element('div', '', { className: mode === 'screen' ? 'lobby-projection' : 'lobby-host' });
             lobby.append(lobbyIntro, lobbyCodes);
             content.append(lobby);
@@ -1032,21 +1062,29 @@ function draw(data) {
         updateProjectionResponseCount(data.counts);
         return;
     }
-    const joined = Number(data.counts.joined);
+    const joined = data.roster?.filter(participant => Number(participant.connected) === 1).length;
     const responseRoster = document.querySelector('#response-roster');
     if (responseRoster) updateResponseRoster(responseRoster, data.response_roster ?? []);
     const rosterHeading = document.querySelector('#roster-heading');
     if (rosterHeading) {
-        rosterHeading.textContent = 'Codes participants (' + joined + '/' + data.roster.length + ')';
+        rosterHeading.textContent = (mode === 'screen' ? 'Participants' : 'Codes participants') +
+            ' (' + joined + '/' + data.roster.length + ')';
     }
     const roster = document.querySelector('#roster');
     if (roster) {
-        roster.replaceChildren(...data.roster.map(p => {
-            const row = element('li', '', { className: p.joined_at ? 'participant-positive' : 'participant-negative' });
-            row.append(element('strong', p.display_name), element('span', p.display_code, { className: 'participant-code' }),
-                element('small', p.joined_at ? 'Connecté' : 'En attente'));
-            return row;
-        }));
+        const status = JSON.stringify(data.roster);
+        if (roster.dataset.status !== status) {
+            roster.dataset.status = status;
+            roster.replaceChildren(...data.roster.map(p => {
+                const connected = Number(p.connected) === 1;
+                const row = element('li', '', { className: connected ? 'participant-positive' : 'participant-negative' });
+                row.append(element('strong', p.display_name));
+                if (p.display_code) row.append(element('span', p.display_code, { className: 'participant-code' }));
+                row.append(element('small', connected ? 'Connecté' : 'En attente'));
+                if (mode === 'host' && p.joined_at) row.append(recoveryButton(p));
+                return row;
+            }));
+        }
     }
     const start = document.querySelector('#start');
     if (start) start.disabled = Number(data.counts.joined) === 0;

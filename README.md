@@ -1,6 +1,6 @@
 # Quizz
 
-Quizz est une application web autonome pour animer des questionnaires en direct. L’animateur projette les questions et les participants répondent depuis leur téléphone, en rejoignant la séance avec un QR code ou avec les codes affichés.
+Quizz est une application web autonome pour animer des questionnaires en direct. L’animateur projette les questions et les participants répondent depuis leur téléphone, en rejoignant la séance avec le QR code ou le code de séance projeté, puis le code individuel transmis par l’animateur. Le code individuel est à usage unique et l’animateur peut en émettre un nouveau en cas de changement d’appareil.
 
 ## Fonctionnalités
 
@@ -32,7 +32,7 @@ Les animateurs peuvent importer leurs propres banques Excel par thème, puis cr�
 
 Prérequis : PHP 8.1 ou supérieur avec PDO MySQL et mbstring, GD pour l’import des logos, MariaDB et un site servi en HTTPS. Le moteur de QR code est inclus. Pour les examens blancs SSIAP, consultez aussi [les prérequis et la configuration de la clé](INSTALLATION.md#examens-blancs-ssiap).
 
-1. Téléchargez ou clonez ce dépôt et placez son contenu dans le dossier servi par votre serveur web.
+1. Déployez une archive du dépôt dans le dossier servi par votre serveur web. Si vous travaillez avec un clone Git, exportez les fichiers vers la racine web sans copier le dossier `.git`.
 2. Préparez le dossier de configuration hors racine web et le code d’installation en suivant [INSTALLATION.md](INSTALLATION.md).
 3. Ouvrez l’application. L’assistant installe les tables dans une base MariaDB vide ou crée la base si le compte SQL en a les droits. Il crée aussi le premier administrateur de Quizz.
 4. Connectez-vous et ouvrez **Utilisateurs** pour créer les autres comptes. Dans **Paramètres**, configurez l’URL publique si les téléphones rejoignent la séance depuis un autre nom DNS.
