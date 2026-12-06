@@ -517,15 +517,24 @@ function openSessionDialog(questionnaires) {
         count.min = 1;
         count.max = 10000;
         count.value = defaults[level.value] ?? '';
-        available.hidden = !site;
-        count.disabled = site;
-        if (!site) return;
+        available.hidden = !site && !level.value;
+        count.disabled = true;
         available.textContent = bank.value ? 'Chargement des thèmes…'
-            : bank.options.length > 1 ? 'Choisissez un fichier de questions.' : 'Ajoutez une banque de questions du site pour continuer.';
+            : site && bank.options.length <= 1 ? 'Ajoutez une banque de questions du site pour continuer.' : 'Choisissez un fichier de questions.';
         if (!bank.value) return;
         try {
-            const result = await api('site-bank-themes', { bank_id: bank.value });
+            const result = await api(site ? 'site-bank-themes' : 'ssiap-bank-limits', { bank_id: bank.value });
             if (request !== themeRequest) return;
+            if (!site) {
+                if (!result.min) throw new Error('Cette banque ne contient aucune question complète.');
+                count.min = result.min;
+                count.max = Math.min(10000, result.max);
+                count.value = Math.max(Number(count.min), Math.min(Number(count.value), Number(count.max)));
+                count.disabled = false;
+                available.textContent = count.min === count.max ? count.min + ' questions à tirer.'
+                    : 'De ' + count.min + ' à ' + count.max + ' questions, avec au moins une par thème.';
+                return;
+            }
             themes = result;
             theme.disabled = false;
             themeField.hidden = false;
@@ -584,9 +593,7 @@ function openSessionDialog(questionnaires) {
     }
     type.addEventListener('change', updateType);
     level.addEventListener('change', updateLevel);
-    bank.addEventListener('change', () => {
-        if (level.value === 'site') updateBank();
-    });
+    bank.addEventListener('change', updateBank);
     theme.addEventListener('change', updateAddTheme);
 
     const participants = element('fieldset', '', { className: 'participant-fields' });
@@ -630,6 +637,7 @@ function openSessionDialog(questionnaires) {
         if (names.some(name => !name)) throw new Error('Renseignez le prénom de chaque participant.');
         const exam = type.value === 'exam';
         if (exam && level.value === 'site' && count.disabled) throw new Error('Choisissez une banque et au moins un thème.');
+        if (exam && count.disabled) throw new Error('Choisissez une banque SSIAP disponible.');
         const source = exam ? { bank_id: bank.value, exam_level: level.value, question_count: Number(count.value) } : { id: selection.value };
         if (exam && level.value === 'site') source.themes = selectedThemes === null ? null : [...selectedThemes];
         const session = await api('create', { ...source, session_type: type.value, names: names.join('\n'),
@@ -758,6 +766,7 @@ function drawFittedQuestion(question, { correct = [], review = [], paused = fals
     frame.replaceChildren();
     projectedQuestion(question, correct, frame);
     if (review.length) frame.append(correctionReview(review));
+    if (timed) frame.append(element('p', '', { className: 'projection-response-count', role: 'status' }));
     content.classList.add('live-question');
     const clock = content.querySelector('.projection-timer');
     if (timed && !clock) {
@@ -962,6 +971,7 @@ function draw(data) {
         if (mode === 'screen') {
             if (data.status === 'running') {
                 drawFittedQuestion(data.question, { paused: data.paused, timed: true });
+                updateProjectionResponseCount(data.counts);
                 return;
             }
             if (data.status === 'finished' && data.correction) {
@@ -1021,6 +1031,10 @@ function draw(data) {
             drawCorrection(data);
         }
     }
+    if (mode === 'screen' && data.status === 'running') {
+        updateProjectionResponseCount(data.counts);
+        return;
+    }
     const joined = Number(data.counts.joined);
     const responseRoster = document.querySelector('#response-roster');
     if (responseRoster) updateResponseRoster(responseRoster, data.response_roster ?? []);
@@ -1041,6 +1055,17 @@ function draw(data) {
     if (start) start.disabled = Number(data.counts.joined) === 0;
     const next = document.querySelector('#next-question');
     if (next) next.disabled = data.paused || Number(data.counts.answered) < Number(data.counts.joined);
+}
+
+function updateProjectionResponseCount(counts) {
+    const counter = content.querySelector('.projection-response-count');
+    const answered = Number(counts.answered);
+    const joined = Number(counts.joined);
+    const message = answered + ' sur ' + joined + (joined === 1 ? ' participant a répondu' : ' participants ont répondu');
+    if (counter.textContent !== message) {
+        counter.textContent = message;
+        fitLiveQuestion();
+    }
 }
 
 async function poll() {

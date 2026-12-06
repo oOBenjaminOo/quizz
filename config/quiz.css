@@ -278,8 +278,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .projection-page .live-question > .projection-timer {
     position: absolute;
-    inset-block-start: var(--projection-margin);
-    inset-inline-end: var(--projection-margin);
+    inset-block-start: calc(var(--projection-margin) + .4rem);
+    inset-inline-end: calc(var(--projection-margin) + .6rem);
     padding: 0;
     border: 0;
     background: transparent;
@@ -301,6 +301,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .live-question-frame h2 { margin: 0 0 .42em; font-size: 1.24em; }
 .live-question-frame .projected-options { margin: 0; }
 .live-question-frame .projected-options li { white-space: pre-line; }
+.projection-response-count {
+    margin: .55em 0 0;
+    color: #d3def0;
+    font-size: .6em;
+    text-align: center;
+}
 .projection-pause {
     position: absolute;
     z-index: 1;

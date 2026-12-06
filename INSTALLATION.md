@@ -35,7 +35,7 @@ Pour activer les séances d’examen blanc sur une instance existante, importez 
 
 Dans **Administration > Utilisateurs**, attribuez la permission **Gérer les fichiers d’examens blancs SSIAP** aux comptes concernés. Elle permet de déposer, télécharger et supprimer les classeurs `.xlsx` et les fichiers source `.xlsxs` dans **Administration → Gestion des banques de questions**. Le dépôt conserve chaque fichier tel quel. Le premier compte d’une installation neuve reçoit cette permission avec les autres droits d’administration.
 
-Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le niveau, la banque et le nombre de questions. Les valeurs par défaut sont de 30 pour le SSIAP 1 et de 40 pour les SSIAP 2 et 3. La banque doit comporter neuf feuilles dans l’ordre du barème SSIAP.
+Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, le niveau, la banque et le nombre de questions. Les valeurs par défaut sont de 30 pour le SSIAP 1 et de 40 pour les SSIAP 2 et 3. La banque doit comporter neuf feuilles dans l’ordre du barème SSIAP. Le nombre minimal correspond aux thèmes qui contiennent des questions complètes, soit neuf lorsque tous les onglets sont renseignés. Le formulaire affiche ce minimum et le maximum disponible pour la banque sélectionnée.
 
 ### Essayer et créer une banque `.xlsx`
 
@@ -48,7 +48,7 @@ Choisissez le modèle de votre niveau. Chaque classeur est modifiable, contient 
 | SSIAP 3 | 40 | [Banque d’exemple SSIAP 3 (.xlsx)](examples/banque-exemple-ssiap-3.xlsx) |
 
 1. Déposez le classeur dans **Administration → Gestion des banques de questions** en sélectionnant son niveau.
-2. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, puis le même niveau et la banque importée. Choisissez jusqu’à 30 questions pour le SSIAP 1 ou 40 pour les SSIAP 2 et 3.
+2. Dans **Espace animateur > Nouvelle séance**, choisissez **Examen blanc**, puis le même niveau et la banque importée. Choisissez de 9 à 30 questions pour le SSIAP 1 ou de 9 à 40 pour les SSIAP 2 et 3.
 3. Pour créer votre banque, dupliquez le modèle du niveau souhaité et conservez l’ordre de ses neuf onglets. Quizz applique les quotas selon leur position. Ajoutez vos questions en dupliquant un bloc complet dans l’onglet du thème.
 
 La colonne A contient les libellés attendus par Quizz. La colonne B contient le texte et les valeurs à modifier.

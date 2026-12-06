@@ -150,11 +150,15 @@ function quiz_ssiap_allocate(array $capacities, int $level, int $count): array
 {
     $weights = QUIZ_SSIAP_WEIGHTS[$level];
     $totalWeight = array_sum($weights);
+    $quotas = array_map(static fn (int $capacity): int => (int) ($capacity > 0), $capacities);
+    $minimum = array_sum($quotas);
     if ($count < 1 || $count > array_sum($capacities)) {
         throw new DomainException('Nombre de questions disponible dans cette banque : ' . array_sum($capacities) . '.');
     }
-    $quotas = array_fill(0, count($weights), 0);
-    for ($remaining = $count; $remaining > 0; --$remaining) {
+    if ($count < $minimum) {
+        throw new DomainException("Prévoyez au moins $minimum questions pour couvrir tous les thèmes de cette banque SSIAP.");
+    }
+    for ($remaining = $count - $minimum; $remaining > 0; --$remaining) {
         $bestScore = PHP_INT_MIN;
         $bestTheme = 0;
         foreach ($weights as $index => $weight) {
@@ -195,7 +199,17 @@ function quiz_ssiap_decode(string $contents, string $format): string
     return $contents;
 }
 
-function quiz_ssiap_draw(string $contents, int $level, int $count, string $format = 'xlsx'): array
+function quiz_ssiap_session_bank(PDO $db, int $id, bool $lock = false): array
+{
+    $bank = quiz_query($db, "SELECT level,format,contents FROM quiz_exam_files
+        WHERE id=? AND active=1 AND format IN ('xlsxs','xlsx')" . ($lock ? ' FOR UPDATE' : ''), [$id])->fetch();
+    if (!$bank || !isset(QUIZ_SSIAP_WEIGHTS[(int) $bank['level']])) {
+        throw new DomainException('Cette banque SSIAP est indisponible.');
+    }
+    return $bank;
+}
+
+function quiz_ssiap_read(string $contents, int $level, string $format): array
 {
     $contents = quiz_ssiap_decode($contents, $format);
     $file = tmpfile();
@@ -206,11 +220,15 @@ function quiz_ssiap_draw(string $contents, int $level, int $count, string $forma
         if (fwrite($file, $contents) !== strlen($contents) || !fflush($file)) {
             throw new RuntimeException('Impossible de lire le classeur SSIAP.');
         }
-        $themes = quiz_ssiap_bank(stream_get_meta_data($file)['uri'], $level);
+        return quiz_ssiap_bank(stream_get_meta_data($file)['uri'], $level);
     } finally {
         fclose($file);
     }
+}
 
+function quiz_ssiap_draw(string $contents, int $level, int $count, string $format = 'xlsx'): array
+{
+    $themes = quiz_ssiap_read($contents, $level, $format);
     $quotas = quiz_ssiap_allocate(array_map('count', $themes), $level, $count);
     $selected = [];
     foreach ($themes as $index => $questions) {

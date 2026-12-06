@@ -7,7 +7,7 @@ Quizz est une application web autonome pour animer des questionnaires en direct.
 - Questions à choix unique ou multiple et chronomètre configurable.
 - Salle d’attente, codes individuels à six chiffres, boîtier virtuel et correction question par question.
 - Suivi des réponses dans la salle animateur pendant la séance. Une case grise indique une réponse attendue et une case verte une réponse enregistrée. La justesse est affichée au moment de la correction.
-- Examens blancs SSIAP 1, 2 et 3 générés à partir des banques déposées dans l’administration, avec un nombre de questions configurable et un tirage selon les barèmes par thème.
+- Examens blancs SSIAP 1, 2 et 3 générés à partir des banques déposées dans l’administration, avec un nombre de questions configurable et au moins une question par thème non vide, puis une répartition selon le barème SSIAP.
 - Historique des séances et résultats de chaque participant. Nom de l’animateur, notes et relecture projetable des séances terminées. La permission `quizz.history.view_all` donne accès à la relecture des séances des autres animateurs.
 - Projection en pleine largeur, cartes adaptatives en salle d’attente et pendant la correction, et navigation de correction à position fixe.
 - Pause et reprise d’une question avec conservation du temps restant.

@@ -13,7 +13,7 @@ try {
     }
     $input = json_decode(file_get_contents('php://input'), true, 64, JSON_THROW_ON_ERROR);
     $action = $input['action'] ?? '';
-    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'site-bank-themes', 'create', 'host', 'screen', 'start', 'pause', 'resume', 'delete-session', 'next-question', 'correction'];
+    $hostActions = ['library', 'questionnaires', 'questionnaire', 'save', 'delete-questionnaire', 'exam-banks', 'site-bank-themes', 'ssiap-bank-limits', 'create', 'host', 'screen', 'start', 'pause', 'resume', 'delete-session', 'next-question', 'correction'];
     $history = in_array($action, ['history-list', 'history-session', 'history-question'], true);
     $permission = match (true) {
         $history => 'quizz.animate',
@@ -164,6 +164,17 @@ try {
         echo json_encode($banks, JSON_THROW_ON_ERROR);
         return;
     }
+    if ($action === 'ssiap-bank-limits') {
+        require_once __DIR__ . '/../lib/ssiap.php';
+        $id = filter_var($input['bank_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$id) {
+            throw new DomainException('Choisissez une banque SSIAP.');
+        }
+        $bank = quiz_ssiap_session_bank($db, $id);
+        $themes = quiz_ssiap_read($bank['contents'], (int) $bank['level'], $bank['format']);
+        echo json_encode(['min' => count(array_filter($themes)), 'max' => array_sum(array_map('count', $themes))], JSON_THROW_ON_ERROR);
+        return;
+    }
     if ($action === 'site-bank-themes') {
         require_once __DIR__ . '/../lib/site_questions.php';
         $bank = quiz_site_bank($db, $owner, $input['bank_id'] ?? null);
@@ -210,10 +221,7 @@ try {
             if (!$bankId || !$count) {
                 throw new DomainException('Choisissez une banque et un nombre de questions valide.');
             }
-            $bank = quiz_query($db, "SELECT level,format,contents FROM quiz_exam_files WHERE id=? AND active=1 AND format IN ('xlsxs','xlsx') FOR UPDATE", [$bankId])->fetch();
-            if (!$bank || !isset(QUIZ_SSIAP_WEIGHTS[(int) $bank['level']])) {
-                throw new DomainException('Cette banque SSIAP est indisponible.');
-            }
+            $bank = quiz_ssiap_session_bank($db, $bankId, true);
             $level = (int) $bank['level'];
             $questionnaire = [
                 'id' => null,

@@ -2,6 +2,9 @@
 
 ## Sur la branche main
 
+- Examens blancs SSIAP 1, 2 et 3 avec une question garantie par thème non vide et affichage des limites de la banque sélectionnée.
+- Projection adaptative avec le compte à rebours en filigrane et le compteur de participants ayant répondu sous les propositions.
+
 - Chronomètre en filigrane dans le coin supérieur droit de la projection. Le texte de la question passe au premier plan sur toute la surface disponible.
 
 - Affichage des réponses des apprenants et de leur résultat sous les choix de réponse pendant la correction projetée, en séance et depuis l’historique. Les vignettes se répartissent sur plusieurs lignes dans l’espace disponible.
