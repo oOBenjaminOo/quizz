@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sur la branche main
+- Cadran de projection décalé à gauche et affiché en surimpression. Le chiffre et l’anneau passent au jaune, à l’orange et au rouge à 75 %, 50 % et 25 % de temps restant.
 - Minuteur circulaire en projection, avec un anneau segmenté et un décompte central qui suivent la durée de la question.
 
 - Examens blancs SSIAP 1, 2 et 3 avec une question garantie par thème non vide et affichage des limites de la banque sélectionnée.

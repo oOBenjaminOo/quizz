@@ -269,34 +269,33 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     height: 100dvh;
     padding: var(--projection-margin);
 }
-.projection-page .live-question:has(> .projection-timer) .live-question-frame {
-    position: relative;
-    z-index: 1;
-}
-.projection-page .live-question:has(> .projection-timer) h2 {
-    text-shadow: 0 0 .1em #182235, 0 0 .18em #182235;
-}
+.projection-timer { --dial-color: #9af77a; }
 .projection-page .live-question > .projection-timer {
-    --dial-color: #9af77a;
     --dial-sweep: 0deg;
     --dial-size: clamp(3.25rem, 11vmin, 8rem);
     position: absolute;
+    z-index: 2;
     inset-block-start: calc(var(--projection-margin) + .4rem);
-    inset-inline-end: calc(var(--projection-margin) + .6rem);
+    inset-inline-end: calc(var(--projection-margin) + clamp(1.25rem, 5vmin, 3rem));
     width: var(--dial-size);
     aspect-ratio: 1;
     padding: 0;
-    border: 1px solid #c9d3e2;
+    border: 1px solid #c9d3e2b3;
     border-radius: 50%;
-    background:
-        radial-gradient(circle at 42% 23%, #334256 0%, #131d2b 59%, #080f1b 66%, transparent 67%),
-        conic-gradient(from 25deg, #e1e9f4, #66778d 95deg, #c0cede 176deg, #536477 264deg, #e1e9f4);
+    background: radial-gradient(circle at 42% 23%, #33425632, #131d2b68 65%, #080f1b7a);
     box-shadow: inset 0 0 .28rem #e3edff55, 0 .16rem .45rem #080c18a6;
     color: var(--dial-color);
-    opacity: .83;
     pointer-events: none;
     font-size: calc(var(--dial-size) * .32);
     letter-spacing: -.06em;
+}
+.projection-timer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 25deg, #e1e9f4ba, #66778db3 95deg, #c0cedec4 176deg, #536477b3 264deg, #e1e9f4ba);
+    mask-image: radial-gradient(farthest-side, transparent 90%, #000 92%);
 }
 .projection-timer::before {
     content: "";
@@ -310,7 +309,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .projection-timer-value { z-index: 1; }
 .projection-timer-value.long { font-size: .65em; }
-.projection-timer:is([data-dial-level="caution"], [data-dial-level="paused"]) { --dial-color: #f5e56b; }
+.projection-timer[data-dial-level="caution"] { --dial-color: #f5e56b; }
 .projection-timer[data-dial-level="warning"] { --dial-color: #ffad60; }
 .projection-timer[data-dial-level="critical"] { --dial-color: #ff767d; }
 .projection-page #notice:has(+ .live-question) {

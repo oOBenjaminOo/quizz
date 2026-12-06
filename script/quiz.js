@@ -1127,8 +1127,8 @@ function updateClock(clock) {
             clock.firstElementChild.textContent = value;
             clock.style.setProperty('--dial-sweep', Math.ceil(fraction * 60) * 6 + 'deg');
         }
-        clock.dataset.dialLevel = pausedSeconds !== null ? 'paused' : remaining <= 5 || fraction <= .25 ? 'critical'
-            : fraction <= .5 ? 'warning' : fraction <= .75 ? 'caution' : 'normal';
+        clock.dataset.dialLevel = fraction <= .25 ? 'critical' : fraction <= .5 ? 'warning'
+            : fraction <= .75 ? 'caution' : 'normal';
     } else {
         if (clock.textContent !== timecode) clock.textContent = timecode;
         clock.dataset.level = pausedSeconds !== null ? 'paused' : remaining <= 5 ? 'critical' : remaining <= 15 ? 'warning' : 'normal';
