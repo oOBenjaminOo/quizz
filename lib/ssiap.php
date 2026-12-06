@@ -7,14 +7,29 @@ const QUIZ_SSIAP_WEIGHTS = [
     3 => [2, 2, 11, 11, 3, 3, 3, 4, 1],
 ];
 
+function quiz_ssiap_check_archive(ZipArchive $archive): void
+{
+    if ($archive->numFiles > 512) {
+        throw new DomainException('Le classeur contient trop de ressources.');
+    }
+    $total = 0;
+    for ($index = 0; $index < $archive->numFiles; $index++) {
+        $entry = $archive->statIndex($index);
+        if ($entry === false || $entry['size'] < 0 || $entry['size'] > 32 * 1024 * 1024 - $total) {
+            throw new DomainException('Le classeur dépasse la limite de 32 Mo après décompression.');
+        }
+        $total += $entry['size'];
+    }
+}
+
 function quiz_ssiap_xml(ZipArchive $archive, string $path): SimpleXMLElement
 {
     $entry = $archive->statName($path);
     if (!$entry || $entry['size'] > 4194304) {
         throw new DomainException('Une feuille ou une ressource du classeur est absente ou trop volumineuse.');
     }
-    $contents = $archive->getFromName($path);
-    $xml = $contents === false ? false : @simplexml_load_string($contents, SimpleXMLElement::class, LIBXML_NONET);
+    $contents = $archive->getFromName($path, 4194305);
+    $xml = $contents === false || strlen($contents) !== $entry['size'] ? false : @simplexml_load_string($contents, SimpleXMLElement::class, LIBXML_NONET);
     if ($xml === false) {
         throw new DomainException('Le classeur contient une feuille ou une ressource illisible.');
     }
@@ -103,6 +118,7 @@ function quiz_ssiap_bank(string $file, ?int $level): array
         throw new DomainException('La banque SSIAP doit être un classeur .xlsx lisible.');
     }
     try {
+        quiz_ssiap_check_archive($archive);
         if ($level !== null && $archive->locateName('docProps/custom.xml') !== false) {
             $metadata = quiz_ssiap_xml($archive, 'docProps/custom.xml');
             foreach ($metadata->xpath('/*/*[local-name()="property"][@name="NUM_EXAMEN"]/*') ?: [] as $exam) {
@@ -132,13 +148,19 @@ function quiz_ssiap_bank(string $file, ?int $level): array
             }
         }
         $themes = [];
+        $usedSheets = [];
         foreach ($sheets as $sheet) {
             $id = (string) $sheet->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'];
             $target = $relations[$id] ?? '';
             if (!preg_match('~^(?:/xl/)?(worksheets/[^/]+\.xml)$~D', $target, $match)) {
                 throw new DomainException('Une feuille thématique est introuvable.');
             }
-            $themes[] = quiz_ssiap_sheet(quiz_ssiap_xml($archive, 'xl/' . $match[1]), $strings, (string) $sheet->attributes()['name']);
+            $path = 'xl/' . $match[1];
+            if (isset($usedSheets[$path])) {
+                throw new DomainException('Plusieurs onglets font référence à la même ressource.');
+            }
+            $usedSheets[$path] = true;
+            $themes[] = quiz_ssiap_sheet(quiz_ssiap_xml($archive, $path), $strings, (string) $sheet->attributes()['name']);
         }
         return $themes;
     } finally {

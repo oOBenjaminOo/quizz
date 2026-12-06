@@ -24,7 +24,14 @@ function portal_auth_current_user(): ?array
         return null;
     }
     if (!array_key_exists($id, $users)) {
-        $users[$id] = quiz_query(quiz_db(), 'SELECT id,username,first_name,last_name FROM users WHERE id=? AND active=1', [$id])->fetch() ?: null;
+        $version = $_SESSION['user_session_version'] ?? null;
+        $users[$id] = is_int($version)
+            ? (quiz_query(quiz_db(), 'SELECT id,username,first_name,last_name FROM users
+                WHERE id=? AND active=1 AND session_version=?', [$id, $version])->fetch() ?: null)
+            : null;
+        if ($users[$id] === null) {
+            unset($_SESSION['user_id'], $_SESSION['user_session_version']);
+        }
     }
     return $users[$id];
 }
@@ -55,29 +62,50 @@ function portal_check_csrf(?string $token): void
     }
 }
 
+function quiz_attempts_available(PDO $db, string $key, int $limit): bool
+{
+    $attempts = quiz_query($db, 'SELECT attempts FROM login_attempts
+        WHERE client_key=? AND window_at > UTC_TIMESTAMP()-INTERVAL 5 MINUTE', [$key])->fetchColumn();
+    return (int) $attempts < $limit;
+}
+
+function quiz_record_attempt(PDO $db, string $key): void
+{
+    quiz_query($db, 'INSERT INTO login_attempts (client_key, attempts, window_at, last_at)
+        VALUES (?,1,UTC_TIMESTAMP(),UTC_TIMESTAMP())
+        ON DUPLICATE KEY UPDATE attempts=IF(window_at <= UTC_TIMESTAMP()-INTERVAL 5 MINUTE,1,LEAST(attempts+1,1000)),
+            window_at=IF(window_at <= UTC_TIMESTAMP()-INTERVAL 5 MINUTE,UTC_TIMESTAMP(),window_at), last_at=UTC_TIMESTAMP()', [$key]);
+}
+
+function quiz_take_login_attempt(PDO $db, string $key, int $limit): bool
+{
+    quiz_record_attempt($db, $key);
+    return quiz_attempts_available($db, $key, $limit + 1);
+}
+
 function portal_auth_attempt_login(string $username, string $password): bool
 {
     quiz_session_start();
     $db = quiz_db();
-    $key = hash('sha256', $_SERVER['REMOTE_ADDR'] ?? 'unknown');
     quiz_query($db, 'DELETE FROM login_attempts WHERE last_at < UTC_TIMESTAMP()-INTERVAL 1 DAY');
-    quiz_query($db, 'INSERT INTO login_attempts (client_key, attempts, window_at, last_at)
-        VALUES (?,1,UTC_TIMESTAMP(),UTC_TIMESTAMP())
-        ON DUPLICATE KEY UPDATE attempts=IF(window_at < UTC_TIMESTAMP()-INTERVAL 5 MINUTE,1,LEAST(attempts+1,1000)),
-            window_at=IF(window_at < UTC_TIMESTAMP()-INTERVAL 5 MINUTE,UTC_TIMESTAMP(),window_at), last_at=UTC_TIMESTAMP()', [$key]);
-    if ((int) quiz_query($db, 'SELECT attempts FROM login_attempts WHERE client_key=?', [$key])->fetchColumn() > 15) {
+    $ipKey = hash('sha256', 'login-ip:' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    if (!quiz_take_login_attempt($db, $ipKey, 60)) {
         return false;
     }
 
-    $user = quiz_query($db, 'SELECT id,password_hash FROM users WHERE username=? AND active=1', [$username])->fetch();
+    $user = quiz_query($db, 'SELECT id,password_hash,session_version FROM users WHERE username=? AND active=1', [$username])->fetch();
+    $accountKey = $user ? hash('sha256', 'login-account:' . $user['id']) : null;
+    if ($accountKey !== null && !quiz_take_login_attempt($db, $accountKey, 15)) {
+        return false;
+    }
     if (strlen($password) > 72 || str_contains($password, "\0")
         || !password_verify($password, $user['password_hash'] ?? '$2y$10$Qv8NKqogB4jvzb6aOe15Ge1pBVKfbNLd4vqOyJQTQ4l3ON7HwxuFe') || !$user) {
         return false;
     }
 
-    quiz_query($db, 'DELETE FROM login_attempts WHERE client_key=?', [$key]);
+    quiz_query($db, 'DELETE FROM login_attempts WHERE client_key=?', [$accountKey]);
     session_regenerate_id(true);
-    $_SESSION = ['user_id' => (int) $user['id']];
+    $_SESSION = ['user_id' => (int) $user['id'], 'user_session_version' => (int) $user['session_version']];
     return true;
 }
 

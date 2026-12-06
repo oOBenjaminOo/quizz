@@ -67,11 +67,13 @@ try {
             if ($target === $actor) {
                 quiz_query($db, 'UPDATE users SET first_name=? WHERE id=?', [$name, $target]);
             } else {
-                quiz_query($db, 'UPDATE users SET first_name=?,active=? WHERE id=?', [$name, isset($_POST['active']) ? 1 : 0, $target]);
+                $active = isset($_POST['active']) ? 1 : 0;
+                quiz_query($db, 'UPDATE users SET first_name=?,session_version=session_version+(active<>?),active=? WHERE id=?',
+                    [$name, $active, $active, $target]);
             }
             $password = (string) ($_POST['password'] ?? '');
             if ($password !== '') {
-                quiz_query($db, 'UPDATE users SET password_hash=? WHERE id=?', [quiz_password_hash($password), $target]);
+                quiz_query($db, 'UPDATE users SET password_hash=?,session_version=session_version+1 WHERE id=?', [quiz_password_hash($password), $target]);
             }
         }
     } else {

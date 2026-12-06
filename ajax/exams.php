@@ -65,8 +65,10 @@ try {
         if ($contents === false) {
             throw new DomainException('Impossible de lire le fichier.');
         }
-        if ($format === 'xlsx' && !str_starts_with($contents, "PK\x03\x04")) {
-            throw new DomainException('Le fichier ne ressemble pas à un classeur .xlsx.');
+        require_once __DIR__ . '/../lib/ssiap.php';
+        $themes = quiz_ssiap_read($contents, $level, $format);
+        if (!array_filter($themes)) {
+            throw new DomainException('La banque doit contenir au moins une question complète.');
         }
         quiz_query($db, 'INSERT INTO quiz_exam_files (level,original_name,format,contents) VALUES (?,?,?,?)',
             [$level, $name, $format, $contents]);

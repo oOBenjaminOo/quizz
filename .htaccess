@@ -1,4 +1,5 @@
 Options -Indexes
-<FilesMatch "^(\.git.*|local\.php|config\.json|setup\.token|.*\.sql)$">
+RedirectMatch 404 "(?i)(^|/)\.git(/|$)"
+<FilesMatch "^(\.git.*|local\.php|config\.json|setup\.token|ssiap\.key|install\.lock|\.quizz-.*|.*\.sql)$">
     Require all denied
 </FilesMatch>
