@@ -769,7 +769,7 @@ function drawFittedQuestion(question, { correct = [], review = [], paused = fals
     if (duration !== null) frame.append(element('p', '', { className: 'projection-response-count', role: 'status' }));
     content.classList.add('live-question');
     const clock = content.querySelector('.projection-timer');
-    if (duration !== null && !clock) content.append(createClock(duration));
+    if (duration !== null && !clock) content.append(createClock({ duration, dial: true }));
     else if (duration === null) clock?.remove();
     const watermark = content.querySelector('.projection-pause');
     if (paused && !watermark) {
@@ -792,7 +792,7 @@ function drawHandset(data) {
     display.append(state, readout);
     const heading = element('div', '', { className: 'handset-heading' });
     heading.append(element('h1', 'Quizz'));
-    if (data.status === 'running') heading.append(createClock());
+    if (data.status === 'running') heading.append(createClock({ duration: data.seconds }));
     handset.append(heading, display);
     if (data.status === 'waiting') {
         state.textContent = 'Salle d’attente';
@@ -1101,13 +1101,13 @@ else {
     active = true;
     poll();
 }
-function createClock(duration = null) {
+function createClock({ duration = null, dial = false } = {}) {
     const clock = element('div', '', { id: 'clock', className: 'quiz-clock' });
     clock.setAttribute('role', 'timer');
     clock.setAttribute('aria-label', 'Temps restant');
-    if (duration !== null) {
+    if (duration !== null) clock.dataset.duration = String(duration);
+    if (dial) {
         clock.classList.add('projection-timer');
-        clock.dataset.duration = String(duration);
         clock.append(element('span', '', { className: duration > 99 ? 'projection-timer-value long' : 'projection-timer-value' }));
     }
     updateClock(clock);
@@ -1119,19 +1119,20 @@ function updateClock(clock) {
     const minutes = String(Math.floor(remaining / 60)).padStart(2, '0');
     const seconds = String(remaining % 60).padStart(2, '0');
     const timecode = minutes + ':' + seconds;
-    if (clock.dataset.duration) {
-        const duration = Number(clock.dataset.duration);
-        const fraction = Math.min(1, remaining / Math.max(1, duration));
-        const value = duration > 99 ? timecode : String(remaining).padStart(2, '0');
-        if (clock.firstElementChild.textContent !== value) {
-            clock.firstElementChild.textContent = value;
-            clock.style.setProperty('--dial-sweep', Math.ceil(fraction * 60) * 6 + 'deg');
-        }
-        clock.dataset.dialLevel = fraction <= .25 ? 'critical' : fraction <= .5 ? 'warning'
+    const duration = Number(clock.dataset.duration);
+    const fraction = duration > 0 ? Math.min(1, remaining / duration) : 1;
+    if (duration > 0) {
+        clock.dataset.timeBand = fraction <= .25 ? 'critical' : fraction <= .5 ? 'warning'
             : fraction <= .75 ? 'caution' : 'normal';
     } else {
-        if (clock.textContent !== timecode) clock.textContent = timecode;
         clock.dataset.level = pausedSeconds !== null ? 'paused' : remaining <= 5 ? 'critical' : remaining <= 15 ? 'warning' : 'normal';
+    }
+    const dialValue = clock.firstElementChild;
+    const value = dialValue && duration <= 99 ? String(remaining).padStart(2, '0') : timecode;
+    const display = dialValue ?? clock;
+    if (display.textContent !== value) {
+        display.textContent = value;
+        if (dialValue) clock.style.setProperty('--dial-sweep', Math.ceil(fraction * 60) * 6 + 'deg');
     }
     return remaining;
 }

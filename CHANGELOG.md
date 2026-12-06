@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sur la branche main
+- Le chronomètre des télécommandes reprend les mêmes couleurs proportionnelles que la projection.
 - Cadran de projection décalé à gauche et affiché en surimpression. Le chiffre et l’anneau passent au jaune, à l’orange et au rouge à 75 %, 50 % et 25 % de temps restant.
 - Minuteur circulaire en projection, avec un anneau segmenté et un décompte central qui suivent la durée de la question.
 
