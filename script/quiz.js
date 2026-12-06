@@ -720,7 +720,7 @@ function projectionQr() {
     const link = publicLink();
     const qr = element('div', '', { className: 'qr' });
     if (typeof renderQuizQr === 'function') {
-        renderQuizQr(qr, link, body.dataset.logoId, body.dataset.logoSize, 280);
+        renderQuizQr(qr, link, body.dataset.logoId, body.dataset.logoSize, 640);
     }
     return qr;
 }
@@ -1032,9 +1032,7 @@ function draw(data) {
             if (mode === 'screen') {
                 const sessionCode = element('p', 'Code de séance', { className: 'projection-session-code' });
                 sessionCode.append(element('strong', code));
-                lobbyIntro.append(sessionCode, projectionQr(), element('p',
-                    'Scannez le QR code ou saisissez le code de séance, puis entrez les six chiffres affichés à côté de votre nom.',
-                    { className: 'projection-join-help' }));
+                lobbyIntro.append(sessionCode, projectionQr());
             } else {
                 lobbyIntro.append(element('p', 'Code de séance · ' + code));
                 const start = commandButton('Démarrer', 'start');

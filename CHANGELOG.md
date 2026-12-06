@@ -3,6 +3,7 @@
 ## Sur la branche main
 
 - La salle d’attente projetée affiche le code de séance au-dessus du QR code et le code individuel à côté de chaque participant en attente.
+- Le QR code de la salle d’attente projetée est agrandi et s’adapte à la taille de l’écran.
 - Chaque code participant est à usage unique et disparaît après la première connexion. L’animateur peut réémettre un code privé et révoquer l’ancien appareil tout en conservant les réponses.
 - Limitation des tentatives de connexion et d’entrée participant. Configuration du proxy documentée pour préserver l’adresse cliente.
 - Révocation des sessions des comptes lors d’un changement de mot de passe ou de statut. Appliquez la [migration 013](ops/013-security.sql) avant la mise à jour. Une reconnexion des comptes est requise.
