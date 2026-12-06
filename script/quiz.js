@@ -768,7 +768,7 @@ function drawFittedQuestion(question, { correct = [], review = [], paused = fals
     if (review.length) frame.append(correctionReview(review));
     if (duration !== null) frame.append(element('p', '', { className: 'projection-response-count', role: 'status' }));
     content.classList.add('live-question');
-    const clock = content.querySelector('.projection-timer');
+    const clock = content.querySelector('.quiz-clock-dial');
     if (duration !== null && !clock) content.append(createClock({ duration, dial: true }));
     else if (duration === null) clock?.remove();
     const watermark = content.querySelector('.projection-pause');
@@ -989,7 +989,7 @@ function draw(data) {
             const details = element('div');
             details.append(title, element('p', 'Question ' + data.number + ' sur ' + data.total, { className: 'question-progress' }));
             if (data.paused) details.append(element('p', 'Séance en pause', { className: 'pause-label', role: 'status' }));
-            heading.append(details, createClock());
+            heading.append(details, createClock({ duration: data.seconds, dial: true }));
             content.append(heading);
         } else {
             content.append(title);
@@ -1107,8 +1107,8 @@ function createClock({ duration = null, dial = false } = {}) {
     clock.setAttribute('aria-label', 'Temps restant');
     if (duration !== null) clock.dataset.duration = String(duration);
     if (dial) {
-        clock.classList.add('projection-timer');
-        clock.append(element('span', '', { className: duration > 99 ? 'projection-timer-value long' : 'projection-timer-value' }));
+        clock.classList.add('quiz-clock-dial');
+        clock.append(element('span', '', { className: duration > 99 ? 'quiz-clock-value long' : 'quiz-clock-value' }));
     }
     updateClock(clock);
     return clock;
