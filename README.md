@@ -1,6 +1,6 @@
 # Quizz
 
-Quizz est une application web autonome pour animer des questionnaires en direct. L’animateur projette les questions et les participants répondent depuis leur téléphone, en rejoignant la séance avec le QR code ou le code de séance projeté, puis le code individuel transmis par l’animateur. Le code individuel est à usage unique et l’animateur peut en émettre un nouveau en cas de changement d’appareil.
+Quizz est une application web autonome pour animer des questionnaires en direct. L’animateur projette les questions et les participants répondent depuis leur téléphone. Pour rejoindre la séance, ils scannent le QR code ou saisissent le code de séance, puis entrent le code individuel affiché à côté de leur nom dans la salle d’attente. Ce code est à usage unique. L’animateur peut en émettre un nouveau en cas de changement d’appareil.
 
 ## Fonctionnalités
 

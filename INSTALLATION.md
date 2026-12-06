@@ -48,7 +48,7 @@ Avant de déployer le correctif de sécurité, importez [la migration 013](ops/0
 
 ## Reconnexion d’un participant
 
-La projection affiche le QR code, le code de séance et l’état des participants. L’animateur communique chaque code individuel en privé. Après la première connexion, ce code disparaît de la salle d’attente animateur. Le même navigateur peut rouvrir le lien de la séance avec son cookie. En cas de changement d’appareil, l’animateur peut utiliser **Nouveau code** à côté du participant dans la salle d’attente ou pendant la séance. Communiquez ce code au participant en privé. La réémission coupe l’accès de l’ancien appareil et conserve les réponses déjà enregistrées.
+Dans la salle d’attente projetée, les participants scannent le QR code ou saisissent le code de séance, puis entrent les six chiffres affichés à côté de leur nom. Après la première connexion, ce code disparaît de la projection et de la salle d’attente animateur. Le même navigateur peut rouvrir le lien de la séance avec son cookie. En cas de changement d’appareil, l’animateur peut utiliser **Nouveau code** à côté du participant dans la salle d’attente ou pendant la séance. Communiquez ce code au participant en privé. La réémission coupe l’accès de l’ancien appareil et conserve les réponses déjà enregistrées.
 
 ## Examens blancs SSIAP
 

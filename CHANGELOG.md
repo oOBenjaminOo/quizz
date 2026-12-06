@@ -2,8 +2,8 @@
 
 ## Sur la branche main
 
-- Le code commun de la séance est affiché en grand au-dessus du QR code dans la salle d’attente projetée. Les participants y trouvent la marche à suivre pour obtenir leur code individuel auprès de l’animateur.
-- Les codes participants sont à usage unique et seuls les animateurs de la séance peuvent les consulter. L’animateur peut réémettre un code privé et révoquer l’ancien appareil tout en conservant les réponses.
+- La salle d’attente projetée affiche le code de séance au-dessus du QR code et le code individuel à côté de chaque participant en attente.
+- Chaque code participant est à usage unique et disparaît après la première connexion. L’animateur peut réémettre un code privé et révoquer l’ancien appareil tout en conservant les réponses.
 - Limitation des tentatives de connexion et d’entrée participant. Configuration du proxy documentée pour préserver l’adresse cliente.
 - Révocation des sessions des comptes lors d’un changement de mot de passe ou de statut. Appliquez la [migration 013](ops/013-security.sql) avant la mise à jour. Une reconnexion des comptes est requise.
 - Blocage HTTP des fichiers internes de Git et contrôle de la taille décompressée des banques Excel avant analyse.

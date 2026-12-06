@@ -454,9 +454,9 @@ try {
     if (($action === 'host' || $action === 'screen') && $session['status'] === 'waiting') {
         quiz_assign_display_codes($db, $id);
         $output['roster'] = quiz_query($db, 'SELECT id,display_name,joined_at,
-            CASE WHEN ?=1 AND joined_at IS NULL THEN display_code END AS display_code,
+            CASE WHEN joined_at IS NULL THEN display_code END AS display_code,
             (browser_token_hash IS NOT NULL) AS connected FROM participants WHERE session_id=? ORDER BY id',
-            [(int) ($action === 'host'), $id])->fetchAll();
+            [$id])->fetchAll();
     }
     if ($participant) {
         $output['name'] = $participant['display_name'];
