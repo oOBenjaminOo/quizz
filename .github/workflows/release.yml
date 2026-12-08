@@ -1,0 +1,80 @@
+name: Publier Quizz
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Nouvelle version (vX.Y.Z)
+        required: true
+        type: string
+      previous:
+        description: Version de départ (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      PREVIOUS: ${{ inputs.previous }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Préparer les deux archives
+        shell: bash
+        run: |
+          version_pattern='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          [[ "$VERSION" =~ $version_pattern && "$PREVIOUS" =~ $version_pattern ]]
+          [[ "$VERSION" != "$PREVIOUS" ]]
+          git merge-base --is-ancestor "refs/tags/$PREVIOUS" HEAD
+          if git show-ref --verify --quiet "refs/tags/$VERSION"; then
+            echo "Le tag $VERSION existe déjà" >&2
+            exit 1
+          fi
+
+          mkdir dist
+          fresh="dist/Quizz-${VERSION#v}-Installation-neuve.zip"
+          upgrade="dist/Quizz-${VERSION#v}-Mise-a-jour-depuis-${PREVIOUS#v}.zip"
+          mapfile -d '' -t files < <(git diff --name-only -z --diff-filter=ACMRT \
+            "refs/tags/$PREVIOUS" HEAD -- . ':(exclude).github/**')
+          test "${#files[@]}" -gt 0
+
+          git archive --format=zip --prefix=Quizz/ -o "$fresh" HEAD -- . ':(exclude).github/**'
+          git archive --format=zip --prefix=Quizz/ -o "$upgrade" HEAD -- "${files[@]}"
+          unzip -tq "$fresh"
+          unzip -tq "$upgrade"
+
+          notes="dist/notes.md"
+          cat > "$notes" <<EOF
+          ## Téléchargements
+
+          - **Mise à jour depuis $PREVIOUS**. Appliquez les migrations indiquées dans le guide avant de copier les fichiers du ZIP.
+          - **Installation neuve**. Décompressez l’archive complète et suivez le guide d’installation.
+
+          ## Changements
+
+          EOF
+          awk -v heading="## ${VERSION#v} - " '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md >> "$notes"
+          printf '\n- [Guide d’installation et de mise à jour](%s/%s/blob/%s/INSTALLATION.md)\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$notes"
+
+      - name: Publier la release et les deux ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" dist/*.zip \
+            --target "$GITHUB_SHA" \
+            --title "Quizz ${VERSION#v}" \
+            --notes-file dist/notes.md
