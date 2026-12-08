@@ -36,6 +36,11 @@ try {
     }
     $manageAll = !$history && $permission === 'quizz.animate' && quiz_can('quizz.questionnaires.manage_all');
     $user = $action === 'create' ? portal_auth_current_user() : null;
+    $sessionQrLogo = $action === 'create' ? ($input['qr_logo_id'] ?? null) : null;
+    if ($sessionQrLogo !== null && !quiz_can('quizz.sessions.qr_logo')) {
+        http_response_code(403);
+        throw new DomainException('Votre compte ne peut pas choisir le logo du QR code de la séance.');
+    }
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
     }
@@ -188,6 +193,15 @@ try {
     if ($action === 'create') {
         $db->beginTransaction();
         quiz_lock_active_owner($db, $owner);
+        $logoId = null;
+        if ($sessionQrLogo !== null) {
+            $logoId = (is_int($sessionQrLogo) || is_string($sessionQrLogo))
+                ? filter_var($sessionQrLogo, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+                : false;
+            if (!$logoId || !quiz_query($db, 'SELECT id FROM quiz_qr_logos WHERE id=? LOCK IN SHARE MODE', [$logoId])->fetchColumn()) {
+                throw new DomainException('Choisissez un logo QR disponible.');
+            }
+        }
         $type = $input['session_type'] ?? 'custom';
         if (!in_array($type, ['custom', 'exam'], true)) {
             throw new DomainException('Choisissez un type de séance valide.');
@@ -244,6 +258,9 @@ try {
             [$questionnaire['id'], $owner, $hostName === null ? null : mb_substr($hostName, 0, 200),
                 $code, $questionnaire['title'], $questionnaire['questions'], $seconds]);
         $id = (int) $db->lastInsertId();
+        if ($logoId !== null) {
+            quiz_query($db, 'INSERT INTO quiz_session_qr_logos (session_id,logo_id) VALUES (?,?)', [$id, $logoId]);
+        }
         foreach ($names as $index => $name) {
             $invite = quiz_code();
             $name = quiz_text($name, 200);
@@ -452,6 +469,12 @@ try {
                 FROM participants p LEFT JOIN answers a ON a.session_id=p.session_id AND a.participant_id=p.id
                     AND a.question_number=?
                 WHERE p.session_id=? AND p.joined_at IS NOT NULL ORDER BY p.id', [$number, $id])->fetchAll();
+        }
+    }
+    if ($action === 'screen' && $session['status'] === 'waiting') {
+        $logoId = quiz_query($db, 'SELECT logo_id FROM quiz_session_qr_logos WHERE session_id=?', [$id])->fetchColumn();
+        if ($logoId !== false) {
+            $output['qr_logo_id'] = (int) $logoId;
         }
     }
     if (($action === 'host' || $action === 'screen') && $session['status'] === 'waiting') {

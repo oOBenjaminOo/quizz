@@ -55,6 +55,12 @@ $publicUrl = !$loginRequired && !$denied && (!in_array($mode, ['play', 'home', '
     || $isGeneral || $isQrSettings) ? quiz_public_url() : '';
 $qrConfig = ($mode === 'screen' && !$denied && !$loginRequired) || $isQrSettings
     ? quiz_qr_config(quiz_db()) : ['logo_id' => null, 'logo_size' => 22];
+$sessionQrLogos = null;
+if ($mode === 'host' && !$loginRequired && !$denied && quiz_can('quizz.sessions.qr_logo')) {
+    $db = quiz_db();
+    $qrConfig = quiz_qr_config($db);
+    $sessionQrLogos = quiz_query($db, 'SELECT id,name FROM quiz_qr_logos ORDER BY name,id')->fetchAll();
+}
 header('Cache-Control: no-store');
 header('Referrer-Policy: same-origin');
 ?>
@@ -65,7 +71,7 @@ header('Referrer-Policy: same-origin');
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quizz</title>
     <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png?v=2">
-    <link rel="stylesheet" href="config/quiz.css?v=37">
+    <link rel="stylesheet" href="config/quiz.css?v=38">
     <?php if (!$denied && !$loginRequired && in_array($mode, ['host', 'screen', 'history', 'sessions'], true)): ?>
         <link rel="stylesheet" href="config/question-media.css?v=4">
     <?php endif; ?>
@@ -89,10 +95,10 @@ header('Referrer-Policy: same-origin');
         <?php if (in_array($mode, ['host', 'screen', 'history', 'sessions'], true)): ?>
             <script src="script/question-media.js?v=1" defer></script>
         <?php endif; ?>
-        <script src="script/quiz.js?v=44" defer></script>
+        <script src="script/quiz.js?v=46" defer></script>
     <?php endif; ?>
 </head>
-<body<?= $isProjection ? ' class="projection-page"' : '' ?> data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= htmlspecialchars((string) $qrConfig['logo_id'], ENT_QUOTES) ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>">
+<body<?= $isProjection ? ' class="projection-page"' : '' ?> data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= htmlspecialchars((string) $qrConfig['logo_id'], ENT_QUOTES) ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>"<?php if ($sessionQrLogos !== null): ?> data-session-qr-logos="<?= htmlspecialchars(json_encode($sessionQrLogos, JSON_THROW_ON_ERROR), ENT_QUOTES) ?>"<?php endif; ?>>
 <?php if (!$isProjection): ?>
 <header>
     <a href="<?= $mode === 'play' ? '?mode=play' : './' ?>">Quizz</a>

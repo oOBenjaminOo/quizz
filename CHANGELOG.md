@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7 - 2026-12-08
+
+- Choix d’un logo issu de la bibliothèque dans **Nouvelle séance**, avec aperçu à droite du menu. Le logo configuré dans l’administration reste la valeur proposée par défaut.
+- Le logo choisi est enregistré pour cette séance et utilisé dans le QR code de la salle d’attente projetée.
+- La permission **Choisir le logo du QR code d’une séance** est attribuable aux comptes animateurs.
+- La mise à jour des instances existantes nécessite la migration 014. Les installations neuves intègrent le schéma à jour.
+
 ## 1.0.6 - 2026-12-08
 
 - Ajout d’un média facultatif par question dans les questionnaires personnalisés, avec aperçu, remplacement et retrait. Les séances conservent leurs médias pour la correction et sa reprojection.

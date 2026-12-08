@@ -12,7 +12,7 @@ Quizz est une application web autonome pour animer des questionnaires en direct.
 - Projection en pleine largeur, cartes adaptatives en salle d’attente et pendant la correction, et navigation de correction à position fixe.
 - Pause et reprise d’une question avec conservation du temps restant.
 - Questionnaires publics ou privés, comptes et permissions propres à l’instance.
-- Personnalisation du QR code et de son logo.
+- Personnalisation du QR code et choix du logo par séance avec aperçu, selon les permissions.
 
 ## Banques d’exemple SSIAP
 
@@ -56,6 +56,7 @@ Prérequis : PHP 8.1 ou supérieur avec PDO MySQL et mbstring, GD pour l’impor
 | `quizz.users.manage` | Créer, modifier, désactiver ou supprimer des comptes, gérer leurs permissions et leurs mots de passe |
 | `quizz.config.update` | Modifier l’adresse HTTPS publique |
 | `quizz.config.qr` | Gérer les logos et la présentation du QR code |
+| `quizz.sessions.qr_logo` | Choisir le logo du QR code d’une séance |
 | `quizz.exams.manage` | Gérer les fichiers d’examens blancs SSIAP |
 | `quizz.exams.toggle` | Activer ou désactiver les banques de questions accessibles |
 | `quizz.history.view_all` | Voir toutes les séances et consulter la correction des séances terminées |
@@ -74,5 +75,7 @@ Les séances gardent leur propre copie des questions et leur historique après l
 Pour une instance existante, suivez [les instructions de mise à jour](INSTALLATION.md#mettre-à-jour-une-instance-existante).
 
 ## Versions et licence
+
+Chaque [release GitHub](https://github.com/oOBenjaminOo/quizz/releases/latest) à partir de la version 1.0.7 propose un ZIP pour installer Quizz et un ZIP pour mettre à jour la version précédente. Consultez le [guide](INSTALLATION.md) pour appliquer les migrations.
 
 Les changements de l’édition autonome sont décrits dans [CHANGELOG.md](CHANGELOG.md). Quizz est distribué sous [licence MIT](LICENSE). La licence du moteur de QR code figure dans [script/vendor](script/vendor/qr-code-styling.LICENSE.txt).

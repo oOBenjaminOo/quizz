@@ -650,8 +650,34 @@ function openSessionDialog(questionnaires) {
     }
 
     addParticipant();
-    form.append(field('Type de séance', type), questionnaireField, examFields, field('Temps par question (secondes)', seconds),
-        participants, element('button', 'Créer la séance', { type: 'submit' }));
+    form.append(field('Type de séance', type), questionnaireField, examFields, field('Temps par question (secondes)', seconds));
+    let qrLogo = null;
+    if (body.dataset.sessionQrLogos !== undefined) {
+        const logos = JSON.parse(body.dataset.sessionQrLogos);
+        qrLogo = element('select', '', { name: 'qr_logo_id' });
+        qrLogo.append(element('option', 'Logo de l’administration', { value: '' }),
+            ...logos.map(logo => element('option', logo.name, { value: logo.id })));
+        const logoRow = element('span', '', { className: 'session-qr-logo-row' });
+        const preview = element('span', '', { className: 'session-qr-logo-preview' });
+        const logoImage = element('img', '', { alt: '' });
+        const updatePreview = () => {
+            const logoId = qrLogo.value || body.dataset.logoId;
+            preview.hidden = !logoId;
+            if (logoId) {
+                logoImage.src = logoId === 'default'
+                    ? 'images/quizz-icon.png?v=2'
+                    : 'ajax/qr.php?id=' + encodeURIComponent(logoId);
+            } else {
+                logoImage.removeAttribute('src');
+            }
+        };
+        preview.append(logoImage);
+        logoRow.append(qrLogo, preview);
+        qrLogo.addEventListener('change', updatePreview);
+        updatePreview();
+        form.append(field('Logo du QR code de la séance', logoRow));
+    }
+    form.append(participants, element('button', 'Créer la séance', { type: 'submit' }));
     dialog.append(form);
     formSubmit(form, async () => {
         error.hidden = true;
@@ -662,6 +688,7 @@ function openSessionDialog(questionnaires) {
         if (exam && count.disabled) throw new Error('Choisissez une banque SSIAP disponible.');
         const source = exam ? { bank_id: bank.value, exam_level: level.value, question_count: Number(count.value) } : { id: selection.value };
         if (exam && level.value === 'site') source.themes = selectedThemes === null ? null : [...selectedThemes];
+        if (qrLogo?.value) source.qr_logo_id = Number(qrLogo.value);
         const session = await api('create', { ...source, session_type: type.value, names: names.join('\n'),
             question_seconds: Number(seconds.value) });
         title.textContent = 'Codes participants';
@@ -738,11 +765,11 @@ function publicLink() {
     return url.href;
 }
 
-function projectionQr() {
+function projectionQr(sessionLogoId) {
     const link = publicLink();
     const qr = element('div', '', { className: 'qr' });
     if (typeof renderQuizQr === 'function') {
-        renderQuizQr(qr, link, body.dataset.logoId, body.dataset.logoSize, 640);
+        renderQuizQr(qr, link, sessionLogoId ?? body.dataset.logoId, body.dataset.logoSize, 640);
     }
     return qr;
 }
@@ -1073,7 +1100,7 @@ function draw(data) {
             if (mode === 'screen') {
                 const sessionCode = element('p', 'Code de séance', { className: 'projection-session-code' });
                 sessionCode.append(element('strong', code));
-                lobbyIntro.append(sessionCode, projectionQr());
+                lobbyIntro.append(sessionCode, projectionQr(data.qr_logo_id));
             } else {
                 lobbyIntro.append(element('p', 'Code de séance · ' + code));
                 const start = commandButton('Démarrer', 'start');

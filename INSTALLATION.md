@@ -40,6 +40,17 @@ Le moteur de QR code est inclus sous licence MIT. Le fichier `ops/schema.sql` es
 
 ## Mettre à jour une instance existante
 
+### De Quizz 1.0.6 vers 1.0.7
+
+1. Sauvegardez la base, les fichiers de l’application, la configuration et le dossier des médias.
+2. Téléchargez le ZIP **Mise à jour 1.0.6 vers 1.0.7** depuis la release. Importez [la migration 014](ops/014-session-qr-logos.sql) dans la base Quizz avec un compte habilité à créer des tables.
+3. Copiez le contenu du dossier `Quizz/` du ZIP dans le dossier de l’instance existante.
+4. Dans **Administration → Utilisateurs**, attribuez **Choisir le logo du QR code d’une séance** aux comptes animateurs concernés. Dans **Nouvelle séance**, ces comptes peuvent choisir un logo de la bibliothèque et voir son aperçu.
+
+Le ZIP **Installation neuve** contient le schéma complet. Suivez la section [Installation](#installation). L’installateur crée la table des logos par séance et la permission.
+
+### Migrations antérieures
+
 Appliquez les migrations selon les fonctionnalités déjà installées. Importez `ops/006-public-protege.sql` si la protection des questionnaires publics est absente. Importez `ops/007-exam-files.sql` dans la base Quizz avant de déployer la rubrique **Gestion des fichiers d’examen blanc**. Vous pouvez réexécuter ce script pour corriger le libellé du droit SSIAP. Les attributions existantes sont conservées.
 
 Pour activer les séances d’examen blanc sur une instance existante, importez ensuite `ops/008-exam-sessions.sql`. Une installation neuve crée directement ces tables à partir de `ops/schema.sql`.
