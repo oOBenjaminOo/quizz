@@ -26,7 +26,17 @@ Les trois classeurs sont modifiables et s’importent sans clé.
 
 ## Questions du site
 
-Les animateurs peuvent importer leurs propres banques Excel par thème, puis créer une séance avec tous les thèmes ou une sélection de thèmes. [Télécharger la trame](ops/trame-questions-du-site.xlsx) · [Voir le guide](INSTALLATION.md#questions-du-site).
+Importez un classeur Excel par thème ou un ZIP de 2 Mo maximum avec le classeur et ses médias à la racine. Indiquez le nom du média en colonne C, sur la ligne du libellé. **Vérifier la banque** affiche les associations avant l’ajout. Les classeurs sans média s’importent directement.
+
+- [Trame Excel avec onglet d’exemple](ops/trame-questions-du-site.xlsx)
+- [Trame ZIP avec un GIF déjà associé](ops/trame-questions-du-site-avec-medias.zip)
+- [Guide d’import et de tirage](INSTALLATION.md#questions-du-site)
+
+## Médias des questions
+
+Les questionnaires personnalisés acceptent un média facultatif par question, avec aperçu, remplacement et retrait. Les formats JPEG, PNG, WebP, GIF et MP4 sont limités à 1,9 Mo par fichier et les vidéos à 10 secondes.
+
+En projection et en correction, le média apparaît à gauche sur écran large. L’énoncé et les réponses sont à droite. Sur écran étroit, le contenu s’affiche en colonne. Pendant la question, le chronomètre translucide est superposé au texte. [Configurer le stockage des médias](INSTALLATION.md#médias-des-questions).
 
 ## Installation
 

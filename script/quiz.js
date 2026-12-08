@@ -276,6 +276,7 @@ function editor(questionnaire = null) {
         const multiple = element('input', '', { type: 'checkbox', checked: question?.multiple === true });
         const options = element('div', '', { className: 'choice-rows' });
         const choices = new Map();
+        const media = questionMediaEditor(question?.media_id, questionnaire?.id);
         const add = button('+', () => addChoice().focus());
         add.className = 'choice-add';
         add.setAttribute('aria-label', 'Ajouter une proposition');
@@ -311,10 +312,11 @@ function editor(questionnaire = null) {
         const initialOptions = question?.options || ['', ''];
         initialOptions.forEach((label, index) => addChoice(label, question?.correct.includes(index) === true));
         const fields = element('div', '', { className: 'question-editor-fields' });
-        fields.append(field('Intitulé', text), field('Réponses multiples ', multiple),
+        fields.append(field('Intitulé', text), media.box, field('Réponses multiples ', multiple),
             element('p', 'Cochez les bonnes propositions.'), choiceControls,
             button('Retirer la question', () => {
                 if (questions.size > 1) {
+                    media.dispose();
                     questions.delete(card);
                     card.remove();
                     renumberQuestions();
@@ -322,7 +324,7 @@ function editor(questionnaire = null) {
             }));
         card.append(element('summary'), fields);
         list.append(card);
-        questions.set(card, { text, multiple, choices });
+        questions.set(card, { text, multiple, choices, media });
         renumberQuestions();
     }
 
@@ -332,17 +334,37 @@ function editor(questionnaire = null) {
         const card = event.target.closest('.question-editor-card');
         if (card) card.open = true;
     }, true);
+    function closeEditor() {
+        for (const { media } of questions.values()) media.dispose();
+        return showLibrary();
+    }
     form.append(field('Titre', title), sharing, list, button('Ajouter une question', () => addQuestion()),
-        element('button', 'Enregistrer', { type: 'submit' }), button('Retour', () => showLibrary()));
+        element('button', 'Enregistrer', { type: 'submit' }), button('Retour', closeEditor));
     content.append(form);
     formSubmit(form, async () => {
-        await api('save', { id: questionnaire?.id, title: title.value, visibility: publicChoice.checked ? 'public' : 'private', public_read_only: publicChoice.checked && readOnly.checked, questions: Array.from(questions.values(), (question) => {
-            const options = Array.from(question.choices.values());
-            return { text: question.text.value, multiple: question.multiple.checked,
-                options: options.map(choice => choice.value.value),
-                correct: options.flatMap((choice, index) => choice.correct.checked ? [index] : []) };
-        }) });
-        await showLibrary();
+        const payload = [];
+        form.inert = true;
+        try {
+            for (const [card, question] of questions) {
+                let mediaId;
+                try {
+                    mediaId = await question.media.save();
+                } catch (error) {
+                    card.open = true;
+                    throw new Error(card.querySelector('summary').textContent + ' · ' + error.message);
+                }
+                const options = Array.from(question.choices.values());
+                payload.push({ text: question.text.value, multiple: question.multiple.checked, media_id: mediaId,
+                    options: options.map(choice => choice.value.value),
+                    correct: options.flatMap((choice, index) => choice.correct.checked ? [index] : []) });
+            }
+            await api('save', { id: questionnaire?.id, title: title.value,
+                visibility: publicChoice.checked ? 'public' : 'private', public_read_only: publicChoice.checked && readOnly.checked,
+                questions: payload });
+            await closeEditor();
+        } finally {
+            form.inert = false;
+        }
     });
 }
 
@@ -733,13 +755,19 @@ function answerLetter(index) {
     return label;
 }
 
-function projectedQuestion(question, correct = [], target = content) {
+function projectedQuestion(question, correct = [], target = content, mediaTarget = target) {
     const options = element('ol', '', { className: 'projected-options' });
     question.options.forEach((option, index) => {
         options.append(element('li', answerLetter(index) + '. ' + option + (correct.includes(index) ? ' (bonne réponse)' : ''),
             { className: correct.includes(index) ? 'correct' : '' }));
     });
-    target.append(element('h2', question.text), options);
+    target.append(element('h2', question.text));
+    if (question.media_id) {
+        const video = question.media_id.endsWith('.mp4');
+        const media = questionMediaElement(questionMediaUrl(question.media_id, { code }), video);
+        mediaTarget.append(media);
+    }
+    target.append(options);
 }
 
 function fitLiveQuestion() {
@@ -760,16 +788,29 @@ function fitLiveQuestion() {
     question.style.setProperty('--question-font-size', lower + 'px');
 }
 
-function drawFittedQuestion(question, { correct = [], review = [], paused = false, duration = null } = {}) {
+function drawFittedQuestion(question, { correct = [], review = [], paused = false, duration = null, number } = {}) {
     let frame = content.querySelector('.live-question-frame');
     if (!frame) {
         frame = element('div', '', { className: 'live-question-frame' });
         content.replaceChildren(frame);
     }
-    frame.replaceChildren();
-    projectedQuestion(question, correct, frame);
-    if (review.length) frame.append(correctionReview(review));
-    if (duration !== null) frame.append(element('p', '', { className: 'projection-response-count', role: 'status' }));
+    const liveKey = duration === null ? '' : String(number);
+    if (liveKey === '' || frame.dataset.liveQuestion !== liveKey) {
+        const hasMedia = Boolean(question.media_id);
+        frame.classList.toggle('has-question-media', hasMedia);
+        frame.replaceChildren();
+        const copy = hasMedia ? element('div', '', { className: 'live-question-copy' }) : frame;
+        if (hasMedia) frame.append(copy);
+        projectedQuestion(question, correct, copy, frame);
+        if (review.length) copy.append(correctionReview(review));
+        if (duration !== null) copy.append(element('p', '', { className: 'projection-response-count', role: 'status' }));
+        frame.dataset.liveQuestion = liveKey;
+    }
+    const video = frame.querySelector('video');
+    if (video && duration !== null) {
+        if (paused) video.pause();
+        else if (!video.ended) video.play().catch(() => {});
+    }
     content.classList.add('live-question');
     const clock = content.querySelector('.quiz-clock-dial');
     if (duration !== null && !clock) content.append(createClock({ duration, dial: true }));
@@ -996,7 +1037,7 @@ function draw(data) {
         refreshHandset = null;
         if (mode === 'screen') {
             if (data.status === 'running') {
-                drawFittedQuestion(data.question, { paused: data.paused, duration: data.seconds });
+                drawFittedQuestion(data.question, { paused: data.paused, duration: data.seconds, number: data.number });
                 updateProjectionResponseCount(data.counts);
                 return;
             }

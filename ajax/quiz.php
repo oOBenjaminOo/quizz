@@ -128,7 +128,10 @@ try {
             return;
         }
         $title = quiz_text($input['title'] ?? null, 200);
-        $questions = json_encode(quiz_questions($input['questions'] ?? null), JSON_THROW_ON_ERROR);
+        $validatedQuestions = quiz_questions($input['questions'] ?? null);
+        $previousQuestions = $existing ? json_decode($existing['questions'], true, 64, JSON_THROW_ON_ERROR) : [];
+        quiz_media_check_save($validatedQuestions, $previousQuestions, $owner);
+        $questions = json_encode($validatedQuestions, JSON_THROW_ON_ERROR);
         $visibility = $input['visibility'] ?? ($existing['visibility'] ?? 'private');
         if (!in_array($visibility, ['private', 'public'], true)) {
             throw new DomainException('Choisissez une visibilité valide.');

@@ -4,7 +4,7 @@ Le dossier `Quizz/` est une application PHP utilisable à la racine d’un site 
 
 ## Installation
 
-1. Préparez PHP 8.1 ou supérieur avec PDO MySQL, mbstring, GD pour les logos ainsi que zip, SimpleXML et OpenSSL pour les banques SSIAP, ainsi qu’un serveur MariaDB et un site HTTPS. Si le HTTPS se termine sur un proxy de confiance, exposez la variable d’environnement PHP `QUIZZ_HTTPS=1` sur ce site.
+1. Préparez PHP 8.1 ou supérieur avec PDO MySQL, mbstring, GD pour les logos, Fileinfo pour les médias ainsi que zip, SimpleXML et OpenSSL pour les banques SSIAP, ainsi qu’un serveur MariaDB et un site HTTPS. Si le HTTPS se termine sur un proxy de confiance, exposez la variable d’environnement PHP `QUIZZ_HTTPS=1` sur ce site.
 2. Extrayez l’archive de Quizz dans la racine web. Pour déployer depuis un clone, utilisez un export tel que `git archive` pour laisser `.git` hors de la racine web. Sur Ubuntu avec Apache exécuté par `www-data`, préparez un dossier de configuration hors racine web et un code d’installation :
 
    ```sh
@@ -100,10 +100,23 @@ Pour vérifier l’installation, créez une séance d’examen blanc à partir d
 
 Sur une instance existante, importez [la migration des banques du site](ops/009-site-banks.sql) dans la base dédiée à Quizz avant de déployer les fichiers. L’installateur crée la table automatiquement pour une installation neuve.
 
-1. Avec un compte doté de la permission `quizz.animate`, ouvrez **Administration → Gestion des banques de questions → Questions du site**. Téléchargez la [trame Excel](ops/trame-questions-du-site.xlsx) depuis cette page ou le dépôt.
-2. Enregistrez une copie en `.xlsx` et remplacez les exemples fictifs. Renommez les onglets selon vos thèmes. Conservez un onglet par thème et dupliquez les blocs complets `Question`, `Libellé`, `Réponse 1`, etc. et `La bonne réponse`. Indiquez les numéros des bonnes réponses, séparés par des virgules pour les réponses multiples. Les onglets sans question complète sont ignorés s’ils sont vides.
-3. Déposez le classeur dans **Mes banques** via **Ajouter la banque**. Les banques du site sont privées. Chaque animateur accède aux fichiers qu’il a déposés.
-4. Dans **Espace animateur → Nouvelle séance → Examen blanc**, choisissez **Questions du site**, puis votre fichier. Sélectionnez **Tous les thèmes** ou ajoutez les thèmes voulus avec **+**. Le bouton rouge **−** retire un thème. Quizz tire au moins une question par thème retenu, puis complète au hasard parmi les questions restantes, sans doublon dans la séance.
+1. Avec un compte doté de la permission `quizz.animate`, ouvrez **Administration → Gestion des banques de questions → Questions du site**. Téléchargez la [trame Excel](ops/trame-questions-du-site.xlsx) ou la [trame ZIP avec un GIF déjà associé](ops/trame-questions-du-site-avec-medias.zip). L’onglet **Exemple média** sert de guide et son exemple n’est pas importé.
+2. Enregistrez une copie en `.xlsx` et remplacez les exemples fictifs. Renommez les onglets selon vos thèmes. Conservez un onglet par thème et dupliquez les blocs complets `Question`, `Libellé`, `Réponse 1`, etc. et `La bonne réponse`. Indiquez les numéros des bonnes réponses, séparés par des virgules pour les réponses multiples.
+3. Pour chaque question illustrée, saisissez le nom exact du fichier avec son extension dans la **colonne C**, sur la ligne du libellé. Placez le classeur et les fichiers média côte à côte, à la racine du ZIP. Le fichier importé, classeur seul ou ZIP, est limité à 2 Mo. [Voir les formats et limites des médias](#médias-des-questions).
+4. Cliquez sur **Vérifier la banque**. Contrôlez les associations affichées, puis cliquez sur **Confirmer l’ajout**. Chaque animateur accède aux banques privées qu’il a importées et peut télécharger les fichiers d’origine.
+5. Dans **Espace animateur → Nouvelle séance → Examen blanc**, choisissez **Questions du site**, puis votre fichier. Sélectionnez tous les thèmes ou une sélection de thèmes, puis indiquez le nombre de questions. La séance conserve sa propre copie du tirage et les médias restent disponibles pour la correction.
+
+## Médias des questions
+
+Les formats JPEG, PNG, WebP, GIF et MP4 sont limités à 1,9 Mo par fichier. Les images peuvent mesurer jusqu’à 4 096 pixels par côté et les vidéos durer jusqu’à 10 secondes. Le module PHP Fileinfo vérifie le format du fichier.
+
+Les médias sont conservés dans le sous-répertoire privé `question-media` situé à côté de `config.json`. Quizz crée ce sous-répertoire au premier enregistrement. Si PHP peut lire la configuration mais ne peut pas écrire dans son répertoire, préparez le dossier avec les droits du service PHP. Exemple pour `www-data` et la configuration par défaut.
+
+```sh
+sudo install -d -o www-data -g www-data -m 0700 /etc/quizz-standalone/question-media
+```
+
+La clé optionnelle `question_media_path` dans `config.json` permet d’utiliser un autre chemin absolu hors de la racine web. Pour préparer une sauvegarde, conservez le répertoire de médias avec la base Quizz, car les séances existantes réutilisent ces fichiers lors des corrections. Aucune migration SQL supplémentaire n’est requise pour les médias.
 
 ## Projection, pause, banques et historique
 

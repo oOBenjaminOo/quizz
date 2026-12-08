@@ -41,7 +41,7 @@ function quiz_ssiap_cell_text(SimpleXMLElement $cell): string
     return implode('', array_map('strval', $cell->xpath('./*[local-name()="t"] | ./*[local-name()="r"]/*[local-name()="t"]') ?: []));
 }
 
-function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme): array
+function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme, bool $includeMedia = false): array
 {
     $questions = [];
     $current = null;
@@ -65,7 +65,7 @@ function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme
                 'options' => array_values($current['choices']),
                 'correct' => $correct,
                 'multiple' => count($correct) > 1,
-            ]])[0] + ['theme' => $theme];
+            ]])[0] + ['theme' => $theme] + ($current['media'] ?? []);
         } catch (DomainException) {
             throw new DomainException('Question incomplète ou correction invalide dans le thème « ' . $theme . ' ».');
         }
@@ -74,9 +74,10 @@ function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme
     $namespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
     $sheetData = $sheet->children($namespace)->sheetData;
     foreach ($sheetData->children($namespace)->row as $row) {
-        $values = ['A' => '', 'B' => ''];
+        $values = ['A' => '', 'B' => '', 'C' => ''];
+        $columns = $includeMedia ? '[ABC]' : '[AB]';
         foreach ($row->children($namespace)->c as $cell) {
-            if (!preg_match('/^([AB])[0-9]+$/D', (string) $cell->attributes()['r'], $match)) {
+            if (!preg_match('/^(' . $columns . ')[0-9]+$/D', (string) $cell->attributes()['r'], $match)) {
                 continue;
             }
             $value = $cell->children($namespace);
@@ -88,6 +89,7 @@ function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme
         }
         $label = mb_strtolower($values['A']);
         $value = $values['B'];
+        $textRow = false;
         if ($label === 'question') {
             $finish();
             $current = ['text' => '', 'choices' => [], 'answers' => []];
@@ -97,11 +99,19 @@ function quiz_ssiap_sheet(SimpleXMLElement $sheet, array $strings, string $theme
             } elseif ($label === 'libellé' || str_starts_with($label, 'texte de la question')
                 || ($label === '' && $value !== '' && $current['text'] === '' && !$current['choices'] && !$current['answers'])) {
                 $current['text'] = $value;
+                $textRow = true;
             } elseif (str_starts_with($label, 'la') && str_contains($label, 'bonne') && str_contains($label, 'réponse')) {
                 $current['answers'] = preg_match('~^\d+(?:[\s,;/.]+\d+)*$~D', $value)
                     ? array_values(array_unique(array_map('intval', preg_split('~[\s,;/.]+~', $value))))
                     : [];
             }
+        }
+        if ($current !== null && $values['C'] !== '') {
+            $line = (int) $row->attributes()['r'];
+            if (!$textRow || isset($current['media'])) {
+                throw new DomainException("Onglet « $theme », ligne $line : placez le média en colonne C, sur la ligne du libellé.");
+            }
+            $current['media'] = ['media_name' => $values['C'], 'media_row' => $line];
         }
     }
     $finish();
@@ -160,7 +170,7 @@ function quiz_ssiap_bank(string $file, ?int $level): array
                 throw new DomainException('Plusieurs onglets font référence à la même ressource.');
             }
             $usedSheets[$path] = true;
-            $themes[] = quiz_ssiap_sheet(quiz_ssiap_xml($archive, $path), $strings, (string) $sheet->attributes()['name']);
+            $themes[] = quiz_ssiap_sheet(quiz_ssiap_xml($archive, $path), $strings, (string) $sheet->attributes()['name'], $level === null);
         }
         return $themes;
     } finally {

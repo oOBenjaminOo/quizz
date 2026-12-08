@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 date_default_timezone_set('UTC');
+require_once __DIR__ . '/question_media.php';
 
 require_once __DIR__ . '/standalone.php';
 require_once __DIR__ . '/auth.php';
@@ -93,6 +94,13 @@ function quiz_questions(mixed $input): array
         sort($correct);
         $questions[] = ['text' => quiz_text($question['text'] ?? null, 1000), 'options' => $options,
             'correct' => $correct, 'multiple' => $multiple];
+        $mediaId = $question['media_id'] ?? null;
+        if ($mediaId !== null) {
+            if (!quiz_media_id($mediaId)) {
+                throw new DomainException('Média de question invalide.');
+            }
+            $questions[array_key_last($questions)]['media_id'] = $mediaId;
+        }
     }
     return $questions;
 }

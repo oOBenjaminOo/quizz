@@ -66,6 +66,9 @@ header('Referrer-Policy: same-origin');
     <title>Quizz</title>
     <link rel="icon" type="image/png" sizes="64x64" href="images/quizz-icon.png?v=2">
     <link rel="stylesheet" href="config/quiz.css?v=37">
+    <?php if (!$denied && !$loginRequired && in_array($mode, ['host', 'screen', 'history', 'sessions'], true)): ?>
+        <link rel="stylesheet" href="config/question-media.css?v=4">
+    <?php endif; ?>
     <?php if ($mode === 'users' && $canManageUsers && !$loginRequired): ?>
         <link rel="stylesheet" href="config/users.css?v=3">
         <script src="script/users.js?v=1" defer></script>
@@ -81,8 +84,12 @@ header('Referrer-Policy: same-origin');
         <script src="script/settings.js?v=20" defer></script>
     <?php elseif ($isExams): ?>
         <script src="script/exams.js?v=1" defer></script>
+        <script src="script/site-bank-import.js?v=2" defer></script>
     <?php elseif (!$denied && !$loginRequired && !in_array($mode, ['home', 'users', 'admin'], true)): ?>
-        <script src="script/quiz.js?v=43" defer></script>
+        <?php if (in_array($mode, ['host', 'screen', 'history', 'sessions'], true)): ?>
+            <script src="script/question-media.js?v=1" defer></script>
+        <?php endif; ?>
+        <script src="script/quiz.js?v=44" defer></script>
     <?php endif; ?>
 </head>
 <body<?= $isProjection ? ' class="projection-page"' : '' ?> data-mode="<?= htmlspecialchars($mode, ENT_QUOTES) ?>" data-public-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES) ?>" data-logo-id="<?= htmlspecialchars((string) $qrConfig['logo_id'], ENT_QUOTES) ?>" data-logo-size="<?= (int) $qrConfig['logo_size'] ?>">

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../lib/bootstrap.php';
-require __DIR__ . '/../lib/site_questions.php';
+require __DIR__ . '/../lib/site_bank_import.php';
 
 quiz_require_install();
 header('Cache-Control: no-store');
@@ -26,8 +26,13 @@ $id = filter_var(($method === 'GET' ? $_GET : $_POST)['id'] ?? null, FILTER_VALI
 ]);
 if ($method === 'GET') {
     session_write_close();
-    if (($_GET['download'] ?? '') === 'template') {
-        $name = 'trame-questions-du-site.xlsx';
+    $template = match ($_GET['download'] ?? '') {
+        'template' => 'trame-questions-du-site.xlsx',
+        'template-media' => 'trame-questions-du-site-avec-medias.zip',
+        default => null,
+    };
+    if ($template !== null) {
+        $name = $template;
         $contents = file_get_contents(__DIR__ . '/../ops/' . $name);
         if ($contents === false) {
             http_response_code(404);
@@ -43,8 +48,10 @@ if ($method === 'GET') {
         $name = $bank['original_name'];
         $contents = $bank['contents'];
     }
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header("Content-Disposition: attachment; filename=\"questions-du-site.xlsx\"; filename*=UTF-8''" . rawurlencode($name));
+    $isZip = strtolower(pathinfo($name, PATHINFO_EXTENSION)) === 'zip';
+    header('Content-Type: ' . ($isZip ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+    $filename = $isZip ? 'questions-du-site.zip' : 'questions-du-site.xlsx';
+    header("Content-Disposition: attachment; filename=\"$filename\"; filename*=UTF-8''" . rawurlencode($name));
     echo $contents;
     exit;
 }
@@ -52,28 +59,38 @@ if ($method === 'GET') {
 $token = $_POST['csrf_token'] ?? null;
 portal_check_csrf(is_string($token) ? $token : null);
 
+$action = $_POST['action'] ?? '';
+$preview = $action === 'preview';
+if ($preview) {
+    header('Content-Type: application/json; charset=utf-8');
+}
+
 try {
     $db = quiz_db();
-    $action = $_POST['action'] ?? '';
-    if ($action === 'upload') {
+    if ($action === 'upload' || $preview) {
         $file = $_FILES['exam'] ?? [];
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || $file['size'] < 1 || $file['size'] > 2097152) {
-            throw new DomainException('Choisissez un classeur de 2 Mo maximum.');
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || $file['size'] < 1
+            || $file['size'] > QUIZ_SITE_UPLOAD_LIMIT || !is_uploaded_file($file['tmp_name'])) {
+            throw new DomainException('Choisissez un fichier .xlsx ou .zip de 2 Mo maximum.');
         }
         $name = basename(str_replace('\\', '/', $file['name']));
-        if (!preg_match('/^[^\x00-\x1F\x7F]{1,255}$/uD', $name) || strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== 'xlsx') {
-            throw new DomainException('Choisissez un fichier .xlsx non chiffré.');
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (!preg_match('/^[^\x00-\x1F\x7F]{1,255}$/uD', $name) || !in_array($extension, ['xlsx', 'zip'], true)) {
+            throw new DomainException('Choisissez un fichier .xlsx ou .zip non chiffré.');
         }
         $contents = file_get_contents($file['tmp_name']);
         if ($contents === false || !str_starts_with($contents, "PK\x03\x04")) {
-            throw new DomainException('Le fichier doit être un classeur .xlsx lisible.');
+            throw new DomainException('Le fichier doit être un classeur .xlsx ou un ZIP lisible.');
         }
-        $questions = quiz_site_read_bank($file['tmp_name']);
-        $db->beginTransaction();
-        quiz_lock_active_owner($db, $owner);
-        quiz_query($db, 'INSERT INTO quiz_site_banks (owner_subject,original_name,contents,questions) VALUES (?,?,?,?)',
-            [$owner, $name, $contents, json_encode($questions, JSON_THROW_ON_ERROR)]);
-        $db->commit();
+        $import = quiz_site_import_data($file['tmp_name'], $extension);
+        if ($preview) {
+            echo json_encode([
+                'questions' => array_sum(array_map('count', $import['themes'])),
+                'linked' => $import['linked'],
+            ], JSON_THROW_ON_ERROR);
+            exit;
+        }
+        quiz_site_save_import($db, $owner, $name, $contents, $import);
         $message = 'Banque ajoutée.';
     } elseif ($action === 'toggle' && $id) {
         if (!quiz_can('quizz.exams.toggle')) {
@@ -97,12 +114,22 @@ try {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
+    if ($preview) {
+        http_response_code(422);
+        echo json_encode(['error' => $error->getMessage()], JSON_THROW_ON_ERROR);
+        exit;
+    }
     $_SESSION['quiz_site_bank_notice'] = [$error->getMessage(), true];
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
     error_log('Quizz questions du site: ' . $error->getMessage());
+    if ($preview) {
+        http_response_code(500);
+        echo json_encode(['error' => 'Impossible de vérifier la banque.']);
+        exit;
+    }
     $_SESSION['quiz_site_bank_notice'] = ['Impossible de modifier les banques.', true];
 }
 header('Location: ../?mode=admin&section=exams#site-banks', true, 303);
