@@ -1,12 +1,14 @@
 # Changelog
 
-## Sur la branche main
+## 1.0.6 - 2026-12-08
 
 - Ajout d’un média facultatif par question dans les questionnaires personnalisés, avec aperçu, remplacement et retrait. Les séances conservent leurs médias pour la correction et sa reprojection.
 - En projection, agrandissement du média à gauche sur écran large et affichage en colonne sur écran étroit. Le chronomètre reste superposé et translucide.
 - Import des banques **Questions du site** en Excel ou ZIP, avec association des médias par la colonne C et vérification avant ajout. La trame Excel contient un exemple et le ZIP téléchargeable fournit un GIF déjà associé.
 - Correction du bouton **Vérifier la banque** dans Chrome : la demande d’aperçu utilise l’adresse du formulaire même si celui-ci contient un champ nommé `action`.
 - Stockage des médias dans un répertoire privé configurable, avec conservation pour les séances déjà jouées.
+
+## 1.0.5 - 2026-12-06
 
 - La salle d’attente projetée affiche le code de séance au-dessus du QR code et le code individuel à côté de chaque participant en attente.
 - Le QR code de la salle d’attente projetée est agrandi et s’adapte à la taille de l’écran.
